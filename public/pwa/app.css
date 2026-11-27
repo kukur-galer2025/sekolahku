@@ -402,3 +402,10 @@ tr.kas-me td{background:color-mix(in srgb,var(--pr) 9%,transparent)}
 .board .pin{padding:10px 12px;border:1px solid var(--bd);border-left:4px solid var(--pr);border-radius:10px;background:var(--sf);margin-bottom:8px}
 .board .pin b svg{width:16px;height:16px;vertical-align:-3px}
 .board .pin-body{font-size:13px;max-height:9.5em;overflow:hidden;-webkit-mask-image:linear-gradient(#000 70%,transparent);mask-image:linear-gradient(#000 70%,transparent);margin:6px 0}
+
+/* ── Menu bawah PWA di layar sempit: 5 kolom selalu muat (320px), teks panjang dipotong rapi ── */
+.tabbar{grid-template-columns:repeat(5,minmax(0,1fr))}
+.tabbar label,.tabbar a{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+/* Tab yang turun baris (mis. 5 ekskul): semua pilihan terlihat di HP, tidak tersembunyi di kanan */
+.tabs.wrap{flex-wrap:wrap;overflow-x:visible}
+.tabs.wrap button{flex:1 1 auto}

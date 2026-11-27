@@ -3,7 +3,7 @@
  */
 export const BOOT = JSON.parse(document.getElementById('boot').textContent);
 /** Ikon Tabler (MIT) dari sprite /pwa/ti.svg. Global agar dipakai juga oleh pages/features/student.js. */
-export const ti = (n, cls = '') => `<svg class="ti ${cls}" aria-hidden="true"><use href="/pwa/ti.svg?v=2#${n}"/></svg>`;
+export const ti = (n, cls = '') => `<svg class="ti ${cls}" aria-hidden="true"><use href="/pwa/ti.svg?v=3#${n}"/></svg>`;
 globalThis.ti = ti;
 const V = new URL(import.meta.url).search; // ?v=… diteruskan ke modul lain agar versi selalu cocok
 
@@ -97,13 +97,13 @@ addEventListener('offline', () => setOffline(true));
 // ── Navigasi per peran ────────────────────────────────────────────
 const NAV = {
   admin: [['dash', 'Dashboard', 'home'], ['qr', 'Absensi Masuk Kelas', 'camera'], ['guru', 'Data Guru', 'chalkboard-teacher'], ['kartuguru', 'Kartu Login Guru', 'id-badge-2'], ['siswa', 'Data Siswa', 'users'], ['jurnal', 'Jurnal', 'notebook'],
-    ['jadwal', 'Jadwal KBM', 'calendar-week'], ['cbt', 'CBT', 'device-desktop'], ['leger', 'Leger Rapor', 'chart-bar'], ['pembiasaan', 'Pembiasaan', 'books'],
+    ['jadwal', 'Jadwal KBM', 'calendar-week'], ['cbt', 'CBT', 'device-desktop'], ['leger', 'Leger Rapor', 'chart-bar'], ['pembiasaan', 'Ekstrakurikuler', 'award'],
     ['library', 'MP-Library', 'book'], ['wali', 'Wali Kelas', 'presentation'], ['info', 'Agenda', 'calendar-event'], ['pengaturan', 'Pengaturan Presensi', 'settings'], ['setelan', 'Pengaturan Sekolah', 'settings'], ['denah', 'Denah Sekolah', 'building'], ['profil', 'Profil', 'user']],
   teacher: [['dash', 'Dashboard', 'home'], ['qr', 'Absensi Masuk Kelas', 'camera'], ['jurnal', 'Jurnal', 'notebook'], ['tugas', 'Penugasan', 'clipboard-text'], ['nilai', 'Daftar Nilai', 'file-spreadsheet'], ['jadwal', 'Jadwal Mengajar', 'calendar-week'],
-    ['info', 'Agenda', 'calendar-event'], ['cbt', 'CBT', 'device-desktop'], ['wali', 'Wali Kelas', 'presentation'], ['leger', 'Leger Rapor', 'chart-bar'], ['pembiasaan', 'Pembiasaan', 'books'],
+    ['info', 'Agenda', 'calendar-event'], ['cbt', 'CBT', 'device-desktop'], ['wali', 'Wali Kelas', 'presentation'], ['leger', 'Leger Rapor', 'chart-bar'], ['pembiasaan', 'Ekstrakurikuler', 'award'],
     ['library', 'MP-Library', 'book'], ['denah', 'Denah Sekolah', 'building'], ['profil', 'Profil', 'user']],
   student: [['dash', 'Dashboard', 'home'], ['scan', 'Absensi Masuk Kelas', 'camera'], ['rekap', 'Rekap Absensi', 'chart-bar'], ['jadwal', 'Jadwal Pelajaran', 'calendar-week'], ['denah', 'Denah Sekolah', 'building'], ['jkelas', 'Jurnal Kelas', 'notebook'],
-    ['tugas', 'Tugas-Ku', 'clipboard-text'], ['cbt', 'CBT', 'device-desktop'], ['info', 'Informasi', 'speakerphone'], ['pembiasaan', 'Pembiasaan', 'books'], ['struktur', 'Struktur Kelas', 'hierarchy-2'], ['kas', 'Kas Kelas', 'receipt'], ['piket', 'Jadwal Piket', 'spray'],
+    ['tugas', 'Tugas-Ku', 'clipboard-text'], ['cbt', 'CBT', 'device-desktop'], ['info', 'Informasi', 'speakerphone'], ['pembiasaan', 'Ekstrakurikuler', 'award'], ['struktur', 'Struktur Kelas', 'hierarchy-2'], ['kas', 'Kas Kelas', 'receipt'], ['piket', 'Jadwal Piket', 'spray'],
     ['library', 'MP-Library', 'book'], ['profil', 'Profil', 'user']],
 };
 /**
@@ -290,6 +290,13 @@ export async function render() {
   try {
     if (isLocked(S.route)) lockedPage(page, nav.find((n) => n[0] === S.route)?.[1] || 'Fitur');
     else await PAGES[S.route](page, S.query);
+    // Bar tab yang bisa digeser (HP sempit): gulir tab aktif ke tengah supaya tidak tersembunyi di tepi kanan.
+    page.querySelectorAll('.tabs').forEach((t) => {
+      const on = t.querySelector('[aria-selected="true"], .on');
+      if (!on || t.scrollWidth <= t.clientWidth) return;
+      const tr = t.getBoundingClientRect(), or = on.getBoundingClientRect();
+      t.scrollLeft += (or.left - tr.left) - (t.clientWidth - or.width) / 2;
+    });
     // Judul halaman ikut nama menu sekolah ini (hanya bila judulnya masih nama bawaan).
     const def = NAV_DEFAULT[S.user.role]?.[S.route], cur = nav.find((n) => n[0] === S.route)?.[1], h = page.querySelector('.hdr h2');
     if (def && cur && def !== cur && h && h.textContent.trim() === def) h.textContent = cur;
@@ -642,7 +649,7 @@ async function passkeyNudge(page) {
 /** Jenis notifikasi → ikon & label (selaras dengan Notifier di server). */
 const NTYPE = {
   assignment: ['clipboard-text', 'Penugasan'], submission: ['clipboard-text', 'Tugas dikumpulkan'], announcement: ['speakerphone', 'Informasi'], agenda: ['calendar-event', 'Agenda'], cbt: ['device-desktop', 'CBT'],
-  class_cash: ['receipt', 'Kas Kelas'], class_role: ['hierarchy-2', 'Struktur Kelas'], coordinator: ['id-badge-2', 'Koordinator'], habit: ['heartbeat', 'Pembiasaan'],
+  class_cash: ['receipt', 'Kas Kelas'], class_role: ['hierarchy-2', 'Struktur Kelas'], coordinator: ['id-badge-2', 'Koordinator'], habit: ['award', 'Ekstrakurikuler'],
   library: ['book', 'MP-Library'], import: ['file-import', 'Impor Data'], absent_recap: ['chart-bar', 'Rekap Presensi'], student_exit: ['users', 'Data Siswa'],
   homeroom_vacant: ['presentation', 'Wali Kelas'], year_reminder: ['calendar', 'Tahun Ajaran'], year_closed: ['calendar', 'Tahun Ajaran'], retention_warning: ['shield-lock', 'Data'],
   graduated: ['certificate', 'Kelulusan'], alumni_ending: ['user', 'Akun'],

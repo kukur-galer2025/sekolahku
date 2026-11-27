@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Ekskul;
 use App\Tenancy\BelongsToSchool;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -14,20 +15,21 @@ class Announcement extends Model
 
     /**
      * Bidang informasi yang ditawarkan: Kepegawaian, Kesiswaan, Kurikulum, Humas, Sarpras.
-     * 'creo' & 'literasi' ditulis koordinatornya dari menu Pembiasaan; 'umum' hanya untuk data lama.
+     * Tiap ekskul (App\Support\Ekskul) ditulis guru pembinanya dari menu Ekstrakurikuler.
+     * 'creo', 'literasi' (program Pembiasaan lama) & 'umum' hanya agar data lama tetap berlabel; tidak bisa ditulisi lagi.
      * Hanya Sarpras yang boleh melampirkan berkas (mis. denah ruang kelas).
      */
     public const CATEGORIES = ['kepegawaian' => 'Kepegawaian', 'kesiswaan' => 'Kesiswaan', 'kurikulum' => 'Kurikulum', 'humas' => 'Humas', 'sarpras' => 'Sarpras',
-        'creo' => 'Pembiasaan CREO', 'literasi' => 'Pembiasaan Literasi', 'umum' => 'Umum'];
+        ...Ekskul::LABELS, 'creo' => 'Pembiasaan CREO', 'literasi' => 'Pembiasaan Literasi', 'umum' => 'Umum'];
 
     /** Bidang yang tampil di menu Informasi. Hanya guru koordinator bidang itu yang menulis; yang lain membaca. */
     public const INFO_CATEGORIES = ['kepegawaian', 'kesiswaan', 'kurikulum', 'humas', 'sarpras'];
 
-    /** Bidang yang boleh ditulisi informasi baru: menu Informasi + kolom informasi di menu Pembiasaan (CREO & Literasi). */
-    public const WRITABLE = ['kepegawaian', 'kesiswaan', 'kurikulum', 'humas', 'sarpras', 'creo', 'literasi'];
+    /** Bidang yang boleh ditulisi informasi baru: menu Informasi + kolom informasi tiap ekskul di menu Ekstrakurikuler. */
+    public const WRITABLE = ['kepegawaian', 'kesiswaan', 'kurikulum', 'humas', 'sarpras', ...Ekskul::KEYS];
 
-    /** Semua bidang yang punya koordinator (guru pilihan admin), disimpan di schools.settings.info_coordinators. CREO & Literasi = menu Pembiasaan. */
-    public const COORDINATED = ['kepegawaian', 'kesiswaan', 'kurikulum', 'humas', 'sarpras', 'creo', 'literasi'];
+    /** Semua bidang yang punya koordinator/pembina (guru pilihan admin), disimpan di schools.settings.info_coordinators. */
+    public const COORDINATED = ['kepegawaian', 'kesiswaan', 'kurikulum', 'humas', 'sarpras', ...Ekskul::KEYS];
 
     /** id guru koordinator sebuah bidang (null bila belum dipilih admin). */
     public static function coordinatorId(string $category): ?int

@@ -26,7 +26,7 @@ class DatabaseSeeder extends Seeder
     {
         User::create([
             'role' => Role::SuperAdmin, 'username' => 'superadmin', 'name' => 'Parama Tech',
-            'email' => 'superadmin@mypresence.test', 'password' => env('SUPERADMIN_PASSWORD', 'ganti-password-ini'),
+            'email' => 'superadmin@mypresence.test', 'password' => \App\Support\EnvFile::get('SUPERADMIN_PASSWORD') ?? 'ganti-password-ini',
         ]);
 
         $school = School::create([

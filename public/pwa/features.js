@@ -1,6 +1,6 @@
 /* MyPresence PWA — menu prototipe yang dilengkapi:
- * Admin/guru : Absensi guru (hadir sekolah → masuk kelas), CBT, Leger Rapor, Pembiasaan, MP-Library, piket & jurnal kelas di Wali Kelas.
- * Siswa      : Pembiasaan, Struktur Kelas, Jadwal Piket, MP-Library, Jurnal Kelas pengurus, Tugas-Ku per folder mapel.
+ * Admin/guru : Absensi guru (hadir sekolah → masuk kelas), CBT, Leger Rapor, Ekstrakurikuler, MP-Library, piket & jurnal kelas di Wali Kelas.
+ * Siswa      : Ekstrakurikuler, Struktur Kelas, Jadwal Piket, MP-Library, Jurnal Kelas pengurus, Tugas-Ku per folder mapel.
  */
 const { api, S, $, $$, esc, avatar, withAvatar, fd, dueText, pastDue, hdr, empty, toast, dialog, go, render, todayStr } = window.MP;
 const { startCamera, stopCamera } = window.MP.camera;
@@ -14,7 +14,7 @@ const pl = (label, tone) => `<span class="pl ${tone}">${esc(label)}</span>`;
 const fsz = (n) => !n ? '-' : n < 1048576 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toFixed(1).replace('.', ',') + ' MB';
 const dt = (iso) => iso ? new Date(iso).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '-';
 const tabs = (items, cur) => `<div class="tabs" role="tablist">${items.map(([v, l]) => `<button type="button" role="tab" data-tab="${v}" aria-selected="${cur === v}" class="${cur === v ? 'on' : ''}">${l}</button>`).join('')}</div>`;
-/** Tab mengubah satu parameter hash (mis. ?k=literasi) agar bisa dibagikan & tombol kembali bekerja. */
+/** Tab mengubah satu parameter hash (mis. ?k=pramuka) agar bisa dibagikan & tombol kembali bekerja. */
 const bindTabs = (el, key, extra = {}) => $$('[data-tab]', el).forEach((b) => (b.onclick = () => go(S.route, { ...S.query, ...extra, [key]: b.dataset.tab })));
 const busy = async (btn, fn) => { if (btn) btn.disabled = true; try { await fn(); } catch (x) { toast(x.message, true); } finally { if (btn) btn.disabled = false; } };
 /** Buka tab baru langsung saat diklik (agar tidak diblokir), lalu arahkan setelah alamatnya didapat. */
@@ -149,56 +149,65 @@ async function teacherMonitor(box, q) {
   if (rot) rot.onclick = () => { if (confirm('Perbarui QR Kehadiran Guru? QR yang sudah ditempel tidak berlaku lagi dan harus dicetak ulang.')) busy(rot, async () => { const x = await api('teacher-attendance/gate/rotate', { method: 'POST' }); toast(x.message); render(); }); };
 }
 
-// ══════════════════════════ PEMBIASAAN (CREO & LITERASI) ══════════════════════════
+// ══════════════════════════ EKSTRAKURIKULER (Pramuka, PMR, Basket, Badminton, Volleyball) ══════════════════════════
+// Rute & kunci fitur tetap "pembiasaan" (paket, data, tautan lama); daftar ekskul datang dari server (App\Support\Ekskul).
+const EKSKUL_DESC = {
+  pramuka: 'Latihan rutin, perkemahan, dan kegiatan kepramukaan.',
+  pmr: 'Palang Merah Remaja: latihan pertolongan pertama dan kegiatan kemanusiaan.',
+  basket: 'Latihan rutin dan pertandingan tim basket sekolah.',
+  badminton: 'Latihan rutin dan pertandingan bulu tangkis.',
+  volleyball: 'Latihan rutin dan pertandingan tim bola voli sekolah.',
+};
 async function pembiasaan(el, q) {
-  const kind = q.k === 'literasi' ? 'literasi' : 'creo', title = kind === 'creo' ? 'CREO' : 'Literasi';
   const admin = isAdmin();
-  const [items, C, T, INFO, P] = await Promise.all([
+  // Daftar ekskul dulu (tab), baru isi ekskul yang dipilih.
+  const C = await api('habit-coordinators').catch(() => ({ mine: [], kinds: [] }));
+  const KINDS = (C.kinds || []).length ? C.kinds : [{ key: 'pramuka', label: 'Pramuka', icon: 'campfire' }];
+  const cur = KINDS.find((k) => k.key === q.k) || KINDS[0];
+  const kind = cur.key, title = cur.label, icon = cur.icon || 'award';
+  const [items, T, INFO, P] = await Promise.all([
     api('habits?kind=' + kind),
-    api('habit-coordinators').catch(() => ({ mine: [] })),
     admin ? api('teachers').catch(() => []) : [],
     api('announcements?category=' + kind).catch(() => []),
     import('./pages.js' + new URL(import.meta.url).search), // announcementItem & bilah format B/I/S (sama dengan menu Informasi)
   ]);
   const coord = C[kind];
-  const mine = (C.mine || []).includes(kind); // hanya guru koordinator yang mengisi data
-  const desc = kind === 'creo' ? 'Program pembiasaan CREO: kegiatan rutin pembentukan karakter siswa.' : 'Program pembiasaan literasi: membaca 15 menit, pojok baca, jurnal literasi.';
-  const PROG = [['creo', 'CREO', 'heartbeat'], ['literasi', 'Literasi', 'book-2']];
-  const icon = PROG.find(([v]) => v === kind)[2];
-  // Tampilan disamakan dengan menu "Agenda": tab berikon, kartu koordinator, formulir, daftar entri.
-  el.innerHTML = hdr('Pembiasaan', mine ? `Anda koordinator ${title}: dokumentasi yang Anda unggah dilihat admin, guru, dan siswa` : 'Program CREO dan Literasi · diisi oleh guru koordinator masing-masing program')
-    + `<div class="tabs" role="tablist">${PROG.map(([v, l, i]) => `<button type="button" role="tab" data-tab="${v}" aria-selected="${v === kind}" class="${v === kind ? 'on' : ''}">${ti(i)} ${esc(l)}${(C.mine || []).includes(v) ? ' <span class="chip nf" style="font-size:10px">Anda</span>' : ''}</button>`).join('')}</div>`
-    + (admin ? `<form class="card coord" id="cf">${coord?.photo_url ? avatar(coord.name, coord.photo_url, 'coord-ic coord-ph') : `<span class="coord-ic">${ti('user')}</span>`}<div class="coord-body"><span class="mu">Koordinator ${title} · yang mengisi data pembiasaan ini</span>
+  const mine = (C.mine || []).includes(kind); // hanya guru pembina yang mengisi data
+  const desc = EKSKUL_DESC[kind] || 'Kegiatan ekstrakurikuler sekolah.';
+  // Tampilan disamakan dengan menu "Agenda": tab berikon, kartu pembina, formulir, daftar entri.
+  el.innerHTML = hdr('Ekstrakurikuler', mine ? `Anda pembina ${esc(title)}: informasi & dokumentasi yang Anda unggah dilihat admin, guru, dan siswa` : KINDS.map((k) => esc(k.label)).join(' · ') + ' · diisi oleh guru pembina masing-masing')
+    + `<div class="tabs wrap" role="tablist">${KINDS.map((k) => `<button type="button" role="tab" data-tab="${k.key}" aria-selected="${k.key === kind}" class="${k.key === kind ? 'on' : ''}">${ti(k.icon || 'award')} ${esc(k.label)}${(C.mine || []).includes(k.key) ? ' <span class="chip nf" style="font-size:10px">Anda</span>' : ''}</button>`).join('')}</div>`
+    + (admin ? `<form class="card coord" id="cf">${coord?.photo_url ? avatar(coord.name, coord.photo_url, 'coord-ic coord-ph') : `<span class="coord-ic">${ti('user')}</span>`}<div class="coord-body"><span class="mu">Pembina ${esc(title)} · yang mengisi data ekskul ini</span>
         <b>${coord ? esc(coord.name) : '<span class="mu">Belum dipilih</span>'}</b></div>
-        <select name="teacher_id" aria-label="Pilih koordinator ${title}"><option value="">— Pilih guru —</option>${T.map((t) => `<option value="${t.id}" ${coord?.id === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select>
-        <button class="btn o">Simpan koordinator</button></form>`
-      : `<div class="card coord">${coord?.photo_url ? avatar(coord.name, coord.photo_url, 'coord-ic coord-ph') : `<span class="coord-ic">${ti('user')}</span>`}<div class="coord-body"><span class="mu">Koordinator ${title}</span><b>${coord ? esc(coord.name) : '<span class="mu">Belum ditentukan admin</span>'}</b></div></div>`)
-    + (admin && !mine ? `<div class="alert in">Admin menentukan koordinator. Dokumentasi ${title} diisi oleh guru koordinatornya; admin, guru, dan siswa melihat.</div>` : '')
-    // ── Kolom informasi program (sama dengan menu Informasi): koordinator menulis, semua peran membaca ──
-    + (mine ? `<form class="card" id="pif"><b>${ti('speakerphone')} Kirim informasi ${title}</b><p class="mu" style="margin:2px 0 0">Pengumuman kegiatan ${title}: jadwal, petugas, tema pekan ini. Tampil di dashboard dan menu Pembiasaan.</p>
+        <select name="teacher_id" aria-label="Pilih pembina ${esc(title)}"><option value="">— Pilih guru —</option>${T.map((t) => `<option value="${t.id}" ${coord?.id === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select>
+        <button class="btn o">Simpan pembina</button></form>`
+      : `<div class="card coord">${coord?.photo_url ? avatar(coord.name, coord.photo_url, 'coord-ic coord-ph') : `<span class="coord-ic">${ti('user')}</span>`}<div class="coord-body"><span class="mu">Pembina ${esc(title)}</span><b>${coord ? esc(coord.name) : '<span class="mu">Belum ditentukan admin</span>'}</b></div></div>`)
+    + (admin && !mine ? `<div class="alert in">Admin menentukan pembina tiap ekskul. Informasi & dokumentasi ${esc(title)} diisi oleh guru pembinanya; admin, guru, dan siswa melihat.</div>` : '')
+    // ── Kolom informasi ekskul (sama dengan menu Informasi): pembina menulis, semua peran membaca ──
+    + (mine ? `<form class="card" id="pif"><b>${ti('speakerphone')} Kirim informasi ${esc(title)}</b><p class="mu" style="margin:2px 0 0">Pengumuman kegiatan ${esc(title)}: jadwal latihan, lomba, perlengkapan. Tampil di dashboard dan menu Ekstrakurikuler.</p>
         <input type="hidden" name="category" value="${kind}">
-        <div class="row"><div style="flex:3"><label for="piT">Judul</label><input id="piT" name="title" required maxlength="120" placeholder="${kind === 'creo' ? 'Mis. Jadwal kegiatan CREO pekan ini' : 'Mis. Tema literasi bulan November'}"></div>
+        <div class="row"><div style="flex:3"><label for="piT">Judul</label><input id="piT" name="title" required maxlength="120" placeholder="Mis. Jadwal latihan ${esc(title)} pekan ini"></div>
         <div><label for="piA">Tujuan</label><select id="piA" name="audience"><option value="semua">Guru dan siswa</option><option value="guru">Guru saja</option><option value="siswa">Siswa saja</option></select></div></div>
         <div class="fmt-head"><label for="pib">Isi informasi</label><span class="fmt-bar" role="toolbar" aria-label="Format teks">
           <button type="button" data-fmt="*" title="Tebal (*teks*)" aria-label="Tebal"><b>B</b></button><button type="button" data-fmt="_" title="Miring (_teks_)" aria-label="Miring"><i>I</i></button><button type="button" data-fmt="~" title="Coret (~teks~)" aria-label="Coret"><s>S</s></button></span></div>
         <textarea id="pib" name="body" rows="4" required maxlength="3000" placeholder="Blok teks lalu tekan B / I, atau ketik *tebal* dan _miring_ seperti di WhatsApp."></textarea>
         <div class="fmt-prev" id="pibp" hidden><span class="mu">Pratinjau:</span><div class="prose"></div></div>
         <button class="btn" style="margin-top:12px">Kirim informasi</button></form>` : '')
-    + `<div class="card"><b>Informasi ${title}</b><div class="list" style="margin-top:10px">${INFO.length
+    + `<div class="card"><b>Informasi ${esc(title)}</b><div class="list" style="margin-top:10px">${INFO.length
       ? INFO.map((a) => `<div class="info-row">${P.announcementItem(a, true)}<span class="ann-act">${P.announcementActions(a)}</span></div>`).join('')
-      : empty('Belum ada informasi ' + title + '.', coord ? 'Informasi ditulis oleh ' + esc(coord.name) + '.' : 'Admin belum menentukan koordinator program ini.')}</div></div>`
-    + (mine ? `<form class="card" id="hf"><b>${ti(icon)} Kirim dokumentasi ${title}</b><p class="mu" style="margin:2px 0 0">${desc}</p>
+      : empty('Belum ada informasi ' + esc(title) + '.', coord ? 'Informasi ditulis oleh ' + esc(coord.name) + '.' : 'Admin belum menentukan pembina ekskul ini.')}</div></div>`
+    + (mine ? `<form class="card" id="hf"><b>${ti(icon)} Kirim dokumentasi ${esc(title)}</b><p class="mu" style="margin:2px 0 0">${desc}</p>
       <div class="row">
-        <div style="flex:3;min-width:200px"><label for="ht">Judul / nama kegiatan</label><input id="ht" name="title" maxlength="120" placeholder="Mis. Dokumentasi kegiatan ${title} pekan ini"></div>
+        <div style="flex:3;min-width:200px"><label for="ht">Judul / nama kegiatan</label><input id="ht" name="title" maxlength="120" placeholder="Mis. Latihan ${esc(title)} pekan ini"></div>
         <div style="flex:2;min-width:200px"><label for="hfile">Berkas JPG, PNG, atau PDF</label><input id="hfile" name="file" type="file" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" required></div></div>
       <p class="mu" style="margin:6px 0 0;font-size:12px">Foto dikecilkan otomatis; PDF maksimal 2 MB.</p>
       <button class="btn" style="margin-top:12px">Kirim dokumentasi</button></form>` : '')
-    + `<div class="card"><div class="row" style="align-items:center"><b style="flex:1">Dokumentasi ${title}</b><span class="chip nf" style="flex:none;min-width:0;width:auto">${items.length} berkas</span></div><div class="list" style="margin-top:10px">${items.length
-      ? items.map((x) => `<div class="info-row"><div class="item"><div class="grow"><div class="t"><span class="chip ann-cat ann-${kind}">${title}</span> ${esc(x.title)}</div>
+    + `<div class="card"><div class="row" style="align-items:center"><b style="flex:1">Dokumentasi ${esc(title)}</b><span class="chip nf" style="flex:none;min-width:0;width:auto">${items.length} berkas</span></div><div class="list" style="margin-top:10px">${items.length
+      ? items.map((x) => `<div class="info-row"><div class="item"><div class="grow"><div class="t"><span class="chip ann-cat ann-${kind}">${esc(title)}</span> ${esc(x.title)}</div>
           <a class="ann-file" href="${esc(x.url)}" target="_blank" rel="noopener">${ti(x.file_type === 'PDF' ? 'file-type-pdf' : 'eye')} ${x.file_type === 'PDF' ? 'Buka PDF' : 'Lihat foto'}</a>
           <div class="mu" style="font-size:11px;margin-top:4px">${dt(x.created_at)}${x.by ? ' · ' + esc(x.by) : ''}${x.by_student ? ' (kiriman siswa lama)' : ''}</div></div></div>
           ${x.can_delete ? `<button class="linkbtn" data-del="${x.id}" type="button">Hapus</button>` : ''}</div>`).join('')
-      : empty('Belum ada dokumentasi ' + title + '.', coord ? 'Dokumentasi diisi oleh ' + esc(coord.name) + '.' : 'Admin belum menentukan koordinator program ini.')}</div></div>`;
+      : empty('Belum ada dokumentasi ' + esc(title) + '.', coord ? 'Dokumentasi diisi oleh ' + esc(coord.name) + '.' : 'Admin belum menentukan pembina ekskul ini.')}</div></div>`;
   bindTabs(el, 'k');
   const cf = $('#cf', el);
   if (cf) cf.onsubmit = (e) => { e.preventDefault(); busy($('button', cf), async () => { const r = await api('info-coordinators/' + kind, { method: 'PUT', body: { teacher_id: cf.teacher_id.value ? +cf.teacher_id.value : null } }); toast(r.message); render(); }); };

@@ -26,7 +26,7 @@ return [
         'all_service' => [
             'label' => 'All Service',
             'price' => is_numeric(env('PLAN_ALL_SERVICE_PRICE')) ? (int) env('PLAN_ALL_SERVICE_PRICE') : null,
-            'summary' => 'Semua fitur: CBT, leger & rapor, pembiasaan, MP-Library + pendampingan.',
+            'summary' => 'Semua fitur: CBT, leger & rapor, ekstrakurikuler, MP-Library + pendampingan.',
         ],
     ],
     'default_plan' => 'starter',
@@ -92,7 +92,7 @@ return [
             ['label' => 'Kas kelas', 'desc' => 'Bendahara mencatat iuran & pengeluaran; siswa melihat; wali kelas memantau', 'roles' => 'guru, siswa', 'lock' => 'kas'],
         ],
         'Program sekolah' => [
-            ['label' => 'Pembiasaan CREO & Literasi', 'desc' => 'Informasi & dokumentasi oleh guru koordinator', 'roles' => 'admin, guru, siswa', 'lock' => 'pembiasaan'],
+            ['label' => 'Ekstrakurikuler', 'desc' => 'Pramuka, PMR, Basket, Badminton, Volleyball: informasi & dokumentasi oleh guru pembina', 'roles' => 'admin, guru, siswa', 'lock' => 'pembiasaan'],
             ['label' => 'Penyusun denah (editor)', 'desc' => 'Koordinator sarpras menyusun & mengubah denah', 'roles' => 'admin, guru', 'lock' => 'denah_editor'],
         ],
     ],

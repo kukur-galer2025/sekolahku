@@ -41,7 +41,9 @@ class ProcessDataImport implements ShouldQueue
             try {
                 $manager->process($import);
             } catch (Throwable $e) {
-                report($e);
+                if (! $e instanceof \App\Services\Import\ImportRejected) {
+                    report($e); // kesalahan pengguna tidak dikirim sebagai email error ke tim ops
+                }
                 $import->forceFill(['status' => 'failed', 'error' => 'Impor gagal: '.$e->getMessage(), 'finished_at' => now()])->save();
             }
 

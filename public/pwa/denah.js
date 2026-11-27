@@ -2,7 +2,7 @@
 // Mode Lihat (semua peran, semua paket) dan Mode Editor (admin paket All Service / tim Parama Tech).
 // Data: GET/PUT /api/school-map (per sekolah). Dipakai di Informasi → Sarpras dan halaman #/denah.
 const { api, esc, nf, toast, S, BOOT } = window.MP;
-const ti = (n, cls = '') => `<svg class="ti ${cls}" aria-hidden="true"><use href="/pwa/ti.svg?v=2#${n}"/></svg>`;
+const ti = (n, cls = '') => `<svg class="ti ${cls}" aria-hidden="true"><use href="/pwa/ti.svg?v=3#${n}"/></svg>`;
 const NS = 'http://www.w3.org/2000/svg';
 const MIN_W = 600, MIN_H = 320, GRID = 5;
 const CAT_COLOR = { lab: '#d8d2f6', kantor: '#f8d9c4', fasilitas: '#e3e8ef' };

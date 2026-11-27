@@ -11,16 +11,19 @@ use App\Tenancy\TenantContext;
 use App\Tenancy\TenantFiles;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use App\Support\Ekskul;
 use Illuminate\Validation\Rule;
 
 /**
- * Pembiasaan: CREO & Literasi.
- * Admin hanya MENENTUKAN guru koordinator tiap program. Yang mengisi data (mengunggah dokumentasi JPG/PNG/PDF)
- * hanya guru koordinator program itu; admin, guru lain, dan siswa melihat & membaca.
+ * Ekstrakurikuler: Pramuka, PMR, Basket, Badminton, Volleyball.
+ * (Kunci internal fitur tetap "pembiasaan" / tabel habit_submissions agar paket & data sekolah tidak berubah.)
+ * Admin hanya MENENTUKAN guru pembina tiap ekskul. Yang mengisi data (informasi & dokumentasi JPG/PNG/PDF)
+ * hanya guru pembina ekskul itu; admin, guru lain, dan siswa melihat & membaca.
  */
 class HabitController extends Controller
 {
-    public const KINDS = ['creo' => 'CREO', 'literasi' => 'Literasi'];
+    /** Daftar ekskul ada di App\Support\Ekskul (satu sumber untuk validasi, kategori informasi, dan aplikasi). */
+    public const KINDS = Ekskul::LABELS;
 
     public function __construct(private TenantContext $tenant, private TenantFiles $files) {}
 
@@ -41,13 +44,17 @@ class HabitController extends Controller
         return response()->json($q->get()->map(fn (HabitSubmission $h) => $this->present($h, $u)));
     }
 
-    /** Koordinator CREO & Literasi yang DITENTUKAN ADMIN (menu Informasi → Pembiasaan): {creo: {id,name}|null, literasi: ...}. */
+    /**
+     * Pembina tiap ekskul yang DITENTUKAN ADMIN: {pramuka: {id,name,photo_url}|null, ..., mine: [...], kinds: [{key,label,icon}]}.
+     * "kinds" dikirim ke aplikasi agar daftar ekskul cukup diatur di sini.
+     */
     public function coordinators(Request $request): JsonResponse
     {
         $tid = $request->user()->teacher?->id;
 
         return response()->json(collect(array_keys(self::KINDS))->mapWithKeys(fn ($k) => [$k => ($t = $this->coordinatorFor($k)) ? ['id' => $t->id, 'name' => $t->name, 'photo_url' => \App\Support\Avatar::url($t->user_id, $t->user?->photo_path)] : null])
-            ->put('mine', array_values(array_filter(array_keys(self::KINDS), fn ($k) => $tid && $this->coordinatorFor($k)?->id === $tid))));
+            ->put('mine', array_values(array_filter(array_keys(self::KINDS), fn ($k) => $tid && $this->coordinatorFor($k)?->id === $tid)))
+            ->put('kinds', collect(self::KINDS)->map(fn ($label, $key) => ['key' => $key, 'label' => $label, 'icon' => Ekskul::ICONS[$key] ?? 'award'])->values()));
     }
 
     /** Hanya admin yang menentukan koordinator; guru, wali kelas, dan siswa tidak bisa memilih. */
@@ -77,8 +84,8 @@ class HabitController extends Controller
             'file' => ['required', 'file', 'max:12288'],
         ], [], ['file' => 'berkas', 'title' => 'judul']);
 
-        $coord = $this->coordinatorFor($d['kind']); // koordinator dari pengaturan admin, bukan pilihan pengunggah
-        abort_unless($coord && ($u->teacher?->id ?? -1) === $coord->id, 403, 'Hanya guru koordinator '.self::KINDS[$d['kind']].' yang mengisi data pembiasaan ini.');
+        $coord = $this->coordinatorFor($d['kind']); // pembina dari pengaturan admin, bukan pilihan pengunggah
+        abort_unless($coord && ($u->teacher?->id ?? -1) === $coord->id, 403, 'Hanya guru pembina '.self::KINDS[$d['kind']].' yang mengisi data ekstrakurikuler ini.');
         $f = $upload->store($d['file'], 'pembiasaan/'.$d['kind'], 2 * 1024 * 1024);
         $h = HabitSubmission::create([
             'kind' => $d['kind'], 'title' => trim((string) ($d['title'] ?? '')) ?: $f['name'], 'user_id' => $u->id,
@@ -86,7 +93,7 @@ class HabitController extends Controller
             'file_path' => $f['path'], 'file_name' => $f['name'], 'file_type' => $f['type'], 'file_size' => $f['size'],
         ]);
 
-        rescue(fn () => app(\App\Services\Notify\Notifier::class)->toRoles(['admin', 'teacher', 'student'], 'habit', 'Dokumentasi '.self::KINDS[$d['kind']].' baru', $h->title, '#/pembiasaan?k='.$d['kind'], $u->id));
+        rescue(fn () => app(\App\Services\Notify\Notifier::class)->toRoles(['admin', 'teacher', 'student'], 'habit', 'Dokumentasi ekskul '.self::KINDS[$d['kind']].' baru', $h->title, '#/pembiasaan?k='.$d['kind'], $u->id));
 
         return response()->json(['message' => 'Dokumentasi '.self::KINDS[$d['kind']].' ditambahkan.', 'item' => $this->present($h->load(['classroom:id,name', 'coordinator:id,name', 'user:id,name,role']), $u)], 201);
     }

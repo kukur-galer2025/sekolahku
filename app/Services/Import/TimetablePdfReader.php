@@ -62,10 +62,10 @@ class TimetablePdfReader
         try {
             $pages = (new \Smalot\PdfParser\Parser([], $config))->parseFile($path)->getPages();
         } catch (Throwable $e) {
-            throw new RuntimeException('PDF tidak bisa dibuka. Pastikan file tidak rusak dan tidak dikunci kata sandi.', 0, $e);
+            throw new ImportRejected('PDF tidak bisa dibuka. Pastikan file tidak rusak dan tidak dikunci kata sandi.', 0, $e);
         }
         if (count($pages) > self::MAX_PAGES) {
-            throw new RuntimeException('PDF terlalu banyak halaman (lebih dari '.self::MAX_PAGES.').');
+            throw new ImportRejected('PDF terlalu banyak halaman (lebih dari '.self::MAX_PAGES.').');
         }
 
         $grids = [];
@@ -76,7 +76,7 @@ class TimetablePdfReader
             }
         }
         if (! $grids) {
-            throw new RuntimeException('Tidak ada tabel jadwal yang terbaca di PDF ini. Gunakan PDF hasil cetak aSc Timetables (bukan hasil scan/foto), atau format Excel.');
+            throw new ImportRejected('Tidak ada tabel jadwal yang terbaca di PDF ini. Gunakan PDF hasil cetak aSc Timetables (bukan hasil scan/foto), atau format Excel.');
         }
 
         $corpus = $this->subjectCorpus($grids);

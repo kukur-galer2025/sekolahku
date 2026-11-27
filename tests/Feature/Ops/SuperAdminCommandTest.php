@@ -43,6 +43,24 @@ class SuperAdminCommandTest extends TestCase
         putenv('SUPERADMIN_PASSWORD'); unset($_ENV['SUPERADMIN_PASSWORD'], $_SERVER['SUPERADMIN_PASSWORD']);
     }
 
+    /** Config ter-cache (php artisan optimize): Laravel tidak memuat .env, jadi password dibaca langsung dari berkasnya. */
+    public function test_super_admin_dari_env_tetap_jalan_saat_config_dicache(): void
+    {
+        putenv('SUPERADMIN_PASSWORD'); unset($_ENV['SUPERADMIN_PASSWORD'], $_SERVER['SUPERADMIN_PASSWORD']);
+        $file = '.env.superadmin-test-'.bin2hex(random_bytes(3));
+        file_put_contents(base_path($file), "APP_NAME=Uji\nSUPERADMIN_PASSWORD=DariBerkasEnv2026\n");
+        $original = $this->app->environmentFile();
+        try {
+            $this->app->loadEnvironmentFrom($file);
+            $this->assertNull(env('SUPERADMIN_PASSWORD'), 'seperti saat config di-cache: env() kosong');
+            $this->artisan('platform:superadmin', ['username' => 'superadmin', 'email' => 'ops@paramatech.id', '--from-env' => true])->assertSuccessful();
+            $this->assertTrue(Hash::check('DariBerkasEnv2026', User::query()->whereNull('school_id')->sole()->password));
+        } finally {
+            $this->app->loadEnvironmentFrom($original);
+            @unlink(base_path($file));
+        }
+    }
+
     public function test_cek_server_menulis_laporan(): void
     {
         $out = storage_path('framework/testing-check.txt');

@@ -23,7 +23,7 @@ class CreateSuperAdmin extends Command
     {
         if ($this->option('from-env')) {
             // Untuk Cron Jobs cPanel (tanpa terminal). Hapus SUPERADMIN_PASSWORD dari .env setelah berhasil.
-            $password = $confirm = (string) env('SUPERADMIN_PASSWORD');
+            $password = $confirm = (string) \App\Support\EnvFile::get('SUPERADMIN_PASSWORD'); // tetap terbaca walau config di-cache
         } else {
             $password = $this->secret('Password baru (min. 12 karakter, huruf besar/kecil + angka)');
             $confirm = $this->secret('Ulangi password');
@@ -53,7 +53,7 @@ class CreateSuperAdmin extends Command
         if ($this->option('from-env')) {
             $this->warn('Sekarang HAPUS isi SUPERADMIN_PASSWORD dari .env.');
         }
-        $this->line('Masuk di https://'.config('tenancy.central_domain').'/panel/masuk — 2FA wajib diaktifkan saat login pertama.');
+        $this->line('Masuk di '.\App\Tenancy\Subdomain::centralUrl('panel/masuk').' — 2FA wajib diaktifkan saat login pertama.');
 
         return self::SUCCESS;
     }

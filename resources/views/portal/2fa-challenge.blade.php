@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Verifikasi 2 langkah · {{ $school->name }} — MyPresence</title>
 <link rel="icon" href="/pwa/icons/admin-192.png">
-<link rel="stylesheet" href="{{ asset('css/portal.css') }}?v=27">
+<link rel="stylesheet" href="{{ asset('css/portal.css') }}?v=33">
 <script @nonce>try{document.documentElement.dataset.theme=localStorage.getItem('mp_theme')||'vista'}catch(e){document.documentElement.dataset.theme='vista'}</script>
 </head>
 <body>

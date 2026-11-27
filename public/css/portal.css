@@ -669,3 +669,18 @@ details.logbox[open]>summary .lb-hint{display:none}
 img.pa,img.av,img.coord-ph{object-fit:cover;padding:0;background:#e9eef5}
 .pn{display:inline-flex;align-items:center;gap:9px;vertical-align:middle;min-width:0}
 .pn>span:last-child{min-width:0}
+
+/* ── Responsif layar sempit (HP 320–412px): tidak ada elemen yang memaksa halaman melebar ke samping ── */
+.row>*{min-width:min(150px,100%)}                 /* tombol/isian di .row boleh lebih sempit dari 150px bila layar sempit */
+.row>.btn{max-width:100%}
+.hdr>*,.pub-top>*{min-width:0;max-width:100%}       /* blok judul & menu atas boleh menyempit lalu turun baris */
+.kv{grid-template-columns:minmax(min(150px,38%),auto) minmax(0,1fr)}
+.kv>*{min-width:0;overflow-wrap:anywhere}          /* email, alamat, nama domain panjang dipatah, tidak mendorong kartu */
+.me-scroll{contain:paint}                          /* Chrome: penghitung absolut di sel tabel ikut melebarkan halaman tanpa ini */
+@media(max-width:400px){.name-edit .row{flex-wrap:wrap}}  /* HP sempit: tombol "Simpan nama" turun ke bawah isian, tidak terpotong */
+/* Kategori informasi ekstrakurikuler (App\Support\Ekskul) */
+.ann-pramuka{background:color-mix(in srgb,#a16207 15%,transparent);color:#a16207}
+.ann-pmr{background:color-mix(in srgb,#dc2626 15%,transparent);color:#dc2626}
+.ann-basket{background:color-mix(in srgb,#ea580c 15%,transparent);color:#c2410c}
+.ann-badminton{background:color-mix(in srgb,#059669 15%,transparent);color:#047857}
+.ann-volleyball{background:color-mix(in srgb,#4f46e5 15%,transparent);color:#4338ca}

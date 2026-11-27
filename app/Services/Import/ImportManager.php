@@ -63,8 +63,11 @@ class ImportManager
                 'schedules', 'class_schedules' => $this->schedules->preview($this->scheduleSheets($sheets, $import->type)),
             };
         } catch (Throwable $e) {
-            report($e);
-            $msg = str_ends_with(strtolower($import->file_path), '.pdf') && $e instanceof \RuntimeException
+            // Kesalahan pengguna (ImportRejected): tampilkan pesannya, jangan laporkan sebagai error produksi.
+            if (! $e instanceof ImportRejected) {
+                report($e);
+            }
+            $msg = $e instanceof ImportRejected || (str_ends_with(strtolower($import->file_path), '.pdf') && $e instanceof \RuntimeException)
                 ? $e->getMessage()
                 : 'File tidak bisa dibaca. Pastikan formatnya .xlsx atau CSV dan tidak dikunci kata sandi.';
             $preview = ['ok' => false, 'errors' => [$msg], 'warnings' => [], 'stats' => [], 'sample' => [], 'columns' => []];
@@ -137,7 +140,7 @@ class ImportManager
             ? [TimetablePdfReader::SHEET_CLASS, 'PDF ini berisi jadwal guru (judul halaman "Guru ..."). Unggah di kartu Jadwal mengajar, atau gunakan PDF jadwal kelas di sini.']
             : [TimetablePdfReader::SHEET_TEACHER, 'PDF ini berisi jadwal kelas (judul halaman nama kelas). Unggah di kartu Jadwal kelas, atau gunakan PDF jadwal guru di sini.'];
         if (count($sheets[$key]) < 2) {
-            throw new \RuntimeException($other);
+            throw new ImportRejected($other);
         }
 
         return [TimetablePdfReader::SHEET => $sheets[$key]];

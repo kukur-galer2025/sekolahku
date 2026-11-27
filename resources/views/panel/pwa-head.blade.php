@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-title" content="MP Panel">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="apple-touch-icon" href="/pwa/icons/panel-apple-touch.png">
-<link rel="stylesheet" href="{{ asset('css/portal.css') }}?v=30">
+<link rel="stylesheet" href="{{ asset('css/portal.css') }}?v=33">
 <script @nonce>
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => navigator.serviceWorker.register('/panel/sw.js', { scope: '/panel' }).catch(() => {}));

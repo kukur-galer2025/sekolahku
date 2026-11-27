@@ -21,7 +21,7 @@ class ResetSchoolData extends Command
         'users' => 'Akun guru & siswa', 'teachers' => 'Guru', 'students' => 'Siswa', 'classrooms' => 'Kelas', 'schedules' => 'Jadwal',
         'attendances' => 'Presensi siswa', 'teacher_attendances' => 'Kehadiran guru', 'teacher_class_entries' => 'Masuk kelas guru',
         'journals' => 'Jurnal', 'assignments' => 'Tugas', 'announcements' => 'Informasi', 'agenda_pages' => 'Agenda',
-        'cbt_banks' => 'Paket soal CBT', 'cbt_exams' => 'Ujian CBT', 'library_items' => 'Koleksi MP-Library', 'habit_submissions' => 'Pembiasaan',
+        'cbt_banks' => 'Paket soal CBT', 'cbt_exams' => 'Ujian CBT', 'library_items' => 'Koleksi MP-Library', 'habit_submissions' => 'Ekstrakurikuler',
         'grade_books' => 'Daftar nilai', 'leger_entries' => 'Leger', 'audit_logs' => 'Log aktivitas', 'user_notifications' => 'Notifikasi',
     ];
 
@@ -40,7 +40,7 @@ class ResetSchoolData extends Command
         $this->line('Berkas unggahan dihapus : '.$p['files']);
         $this->line('TETAP disimpan          : pengaturan sekolah, logo, paket & tagihan, '.$p['admins'].' akun admin, '
             .$p['kept']['lesson_periods'].' jam pelajaran, denah ('.$p['kept']['school_rooms'].' ruang, '.$p['kept_files'].' berkas)');
-        $this->line('Koordinator bidang & pembiasaan dikosongkan. Backup otomatis dibuat sebelum menghapus.');
+        $this->line('Koordinator bidang & pembina ekskul dikosongkan. Backup otomatis dibuat sebelum menghapus.');
 
         if ($this->option('konfirmasi') !== $school->subdomain) {
             $this->warn("Belum ada yang dihapus. Untuk menjalankan: php artisan mypresence:reset-data {$school->subdomain} --konfirmasi={$school->subdomain}");

@@ -51,7 +51,7 @@ class InformasiTest extends TestCase
         $post($t->user, $sarpras, $this->pdf())->assertCreated();
         $post($t->user, ['title' => 'Batas berkas PAK', 'body' => 'Jumat.', 'audience' => 'guru', 'category' => 'kepegawaian'])->assertCreated();
         $post($t->user, ['title' => 'X', 'body' => 'Y', 'audience' => 'semua', 'category' => 'humas'])->assertForbidden(); // bukan koordinator Humas
-        $post($t->user, ['title' => 'X', 'body' => 'Y', 'audience' => 'semua', 'category' => 'creo'])->assertForbidden(); // bukan koordinator CREO (informasi CREO ditulis dari menu Pembiasaan)
+        $post($t->user, ['title' => 'X', 'body' => 'Y', 'audience' => 'semua', 'category' => 'pramuka'])->assertForbidden(); // bukan pembina Pramuka (informasi Pramuka ditulis dari menu Pembiasaan)
         $post($t->user, ['title' => 'X', 'body' => 'Y', 'audience' => 'semua', 'category' => 'kepegawaian'], $this->pdf())->assertUnprocessable()->assertJsonValidationErrors('file'); // lampiran hanya Sarpras
 
         $row = $this->actingAs($admin)->getJson($this->api('announcements?category=sarpras'))->assertOk()->assertJsonCount(1)->json('0');

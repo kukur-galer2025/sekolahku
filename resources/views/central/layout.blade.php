@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>@yield('title', 'MyPresence') — ParamaEdu.Tech</title>
 <link rel="icon" href="{{ asset('img/logo.png') }}">
-<link rel="stylesheet" href="{{ asset('css/portal.css') }}?v=9">
+<link rel="stylesheet" href="{{ asset('css/portal.css') }}?v=33">
 <script src="/js/csp-actions.js?v=1" defer></script></head>
 <body>
 <div class="pub">

@@ -30,26 +30,33 @@ class SpreadsheetReader
         } elseif ($ext === 'xlsx') {
             $reader = new XlsxReader;
         } else {
-            throw new RuntimeException('Format file tidak didukung. Simpan ulang sebagai .xlsx atau CSV.');
+            throw new ImportRejected('Format file tidak didukung. Simpan ulang sebagai .xlsx atau CSV.');
         }
 
-        $reader->open($path);
         $sheets = [];
         $count = 0;
 
         try {
-            foreach ($reader->getSheetIterator() as $sheet) {
-                $rows = [];
-                foreach ($sheet->getRowIterator() as $row) {
-                    if (++$count > self::MAX_ROWS) {
-                        throw new RuntimeException('File terlalu besar (lebih dari '.self::MAX_ROWS.' baris).');
+            $reader->open($path);
+            try {
+                foreach ($reader->getSheetIterator() as $sheet) {
+                    $rows = [];
+                    foreach ($sheet->getRowIterator() as $row) {
+                        if (++$count > self::MAX_ROWS) {
+                            throw new ImportRejected('File terlalu besar (lebih dari '.self::MAX_ROWS.' baris).');
+                        }
+                        $rows[] = array_map(fn ($v) => $this->cell($v), $row->toArray());
                     }
-                    $rows[] = array_map(fn ($v) => $this->cell($v), $row->toArray());
+                    $sheets[$sheet->getName()] = $rows;
                 }
-                $sheets[$sheet->getName()] = $rows;
+            } finally {
+                $reader->close();
             }
-        } finally {
-            $reader->close();
+        } catch (ImportRejected $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+            // Berkas rusak / bukan .xlsx asli / dikunci sandi: kesalahan berkas pengguna, bukan error server.
+            throw new ImportRejected('File tidak bisa dibaca. Pastikan formatnya .xlsx atau CSV asli, tidak rusak, dan tidak dikunci kata sandi.', 0, $e);
         }
 
         return $sheets;

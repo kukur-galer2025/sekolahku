@@ -64,6 +64,11 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(fn (Request $r) => $r->is('api/*') || $r->expectsJson());
         // Pelanggaran batas tenant adalah bug: jangan bocorkan detail ke klien.
         $exceptions->render(fn (TenantViolation $e, Request $r) => response()->json(['message' => 'Permintaan ditolak.'], 403));
+        // Berkas impor ditolak (format salah, terlalu besar, PDF hasil scan): pesan untuk pengguna, bukan error server.
+        $exceptions->dontReport(\App\Services\Import\ImportRejected::class);
+        $exceptions->render(fn (\App\Services\Import\ImportRejected $e, Request $r) => $r->expectsJson() || $r->is('api/*')
+            ? response()->json(['message' => $e->getMessage(), 'errors' => ['file' => [$e->getMessage()]]], 422)
+            : back()->withErrors(['file' => $e->getMessage()]));
         // Produksi: error tak terduga dikirim ke email tim (dibatasi 1x/15 menit per jenis error).
         $exceptions->reportable(fn (\Throwable $e) => \App\Services\Ops\ErrorAlert::report($e));
     })->create();

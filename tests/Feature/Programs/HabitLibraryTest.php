@@ -39,42 +39,60 @@ class HabitLibraryTest extends TestCase
         return UploadedFile::fake()->createWithContent($name, "%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF");
     }
 
+    public function test_menu_ekstrakurikuler_berisi_lima_ekskul_dan_program_lama_ditolak(): void
+    {
+        $r = $this->actingAs($this->s['student']->user)->getJson($this->api('habit-coordinators'))->assertOk();
+        $this->assertSame(['pramuka', 'pmr', 'basket', 'badminton', 'volleyball'], array_column($r->json('kinds'), 'key'));
+        $this->assertSame(['Pramuka', 'PMR', 'Basket', 'Badminton', 'Volleyball'], array_column($r->json('kinds'), 'label'));
+        foreach ($r->json('kinds') as $k) {
+            $this->assertStringContainsString('id="'.$k['icon'].'"', file_get_contents(public_path('pwa/ti.svg')), 'ikon '.$k['icon'].' ada di sprite');
+            $this->actingAs($this->s['student']->user)->getJson($this->api('habits?kind='.$k['key']))->assertOk();
+        }
+        // Program Pembiasaan lama tidak lagi diterima.
+        $this->actingAs($this->s['student']->user)->getJson($this->api('habits?kind=creo'))->assertUnprocessable();
+        $this->actingAs($this->s['admin'])->putJson($this->api('info-coordinators/literasi'), ['teacher_id' => $this->s['teacher']->id])->assertNotFound();
+        // Pembina ekskul diberi tahu dengan istilah "pembina" dan diarahkan ke menu Ekstrakurikuler.
+        $this->actingAs($this->s['admin'])->putJson($this->api('info-coordinators/badminton'), ['teacher_id' => $this->s['teacher']->id])
+            ->assertOk()->assertJsonPath('message', 'Pembina Badminton: '.$this->s['teacher']->name.'.');
+        $this->actingAs($this->s['teacher']->user)->getJson($this->api('habit-coordinators'))->assertJsonPath('mine', ['badminton']);
+    }
+
     public function test_hanya_koordinator_pilihan_admin_yang_mengisi_pembiasaan(): void
     {
         $t = $this->s['teacher'];
         // Belum ada koordinator: siswa, guru, dan admin tidak bisa mengunggah.
-        $this->actingAs($this->s['student']->user)->post($this->api('habits'), ['kind' => 'creo', 'file' => $this->pdf()], ['Accept' => 'application/json'])->assertForbidden();
-        $this->actingAs($t->user)->post($this->api('habits'), ['kind' => 'creo', 'file' => $this->pdf()], ['Accept' => 'application/json'])->assertForbidden();
-        $this->actingAs($this->s['admin'])->post($this->api('habits'), ['kind' => 'creo', 'file' => $this->pdf()], ['Accept' => 'application/json'])->assertForbidden();
+        $this->actingAs($this->s['student']->user)->post($this->api('habits'), ['kind' => 'pramuka', 'file' => $this->pdf()], ['Accept' => 'application/json'])->assertForbidden();
+        $this->actingAs($t->user)->post($this->api('habits'), ['kind' => 'pramuka', 'file' => $this->pdf()], ['Accept' => 'application/json'])->assertForbidden();
+        $this->actingAs($this->s['admin'])->post($this->api('habits'), ['kind' => 'pramuka', 'file' => $this->pdf()], ['Accept' => 'application/json'])->assertForbidden();
 
-        // Admin menentukan koordinator CREO; hanya dia yang mengunggah, dan hanya untuk CREO.
-        $this->actingAs($this->s['admin'])->putJson($this->api('info-coordinators/creo'), ['teacher_id' => $t->id])->assertOk();
-        $this->actingAs($t->user)->post($this->api('habits'), ['kind' => 'creo', 'title' => 'Dokumentasi CREO', 'file' => UploadedFile::fake()->image('poster.jpg', 1200, 800)], ['Accept' => 'application/json'])
+        // Admin menentukan pembina Pramuka; hanya dia yang mengunggah, dan hanya untuk Pramuka.
+        $this->actingAs($this->s['admin'])->putJson($this->api('info-coordinators/pramuka'), ['teacher_id' => $t->id])->assertOk();
+        $this->actingAs($t->user)->post($this->api('habits'), ['kind' => 'pramuka', 'title' => 'Dokumentasi Pramuka', 'file' => UploadedFile::fake()->image('poster.jpg', 1200, 800)], ['Accept' => 'application/json'])
             ->assertCreated()->assertJsonPath('item.coordinator', $t->name)->assertJsonPath('item.file_type', 'JPG');
-        $this->actingAs($t->user)->post($this->api('habits'), ['kind' => 'literasi', 'file' => $this->pdf()], ['Accept' => 'application/json'])->assertForbidden();
-        $this->actingAs($t->user)->post($this->api('habits'), ['kind' => 'creo', 'file' => UploadedFile::fake()->createWithContent('x.pdf', 'bukan pdf')], ['Accept' => 'application/json'])->assertStatus(422);
-        $this->actingAs($t->user)->getJson($this->api('habit-coordinators'))->assertJsonPath('creo.name', $t->name)->assertJsonPath('literasi', null)->assertJsonPath('mine', ['creo']);
-        // Kolom informasi CREO di menu Pembiasaan: hanya koordinator CREO yang menulis, semua peran membaca.
-        $this->actingAs($t->user)->postJson($this->api('announcements'), ['title' => 'Jadwal CREO', 'body' => 'Senin pagi *apel*.', 'audience' => 'semua', 'category' => 'creo'])->assertCreated();
-        $this->actingAs($t->user)->postJson($this->api('announcements'), ['title' => 'X', 'body' => 'Y', 'audience' => 'semua', 'category' => 'literasi'])->assertForbidden();
-        $this->actingAs($this->s['student']->user)->getJson($this->api('announcements?category=creo'))->assertJsonCount(1)->assertJsonPath('0.can_delete', false);
+        $this->actingAs($t->user)->post($this->api('habits'), ['kind' => 'pmr', 'file' => $this->pdf()], ['Accept' => 'application/json'])->assertForbidden();
+        $this->actingAs($t->user)->post($this->api('habits'), ['kind' => 'pramuka', 'file' => UploadedFile::fake()->createWithContent('x.pdf', 'bukan pdf')], ['Accept' => 'application/json'])->assertStatus(422);
+        $this->actingAs($t->user)->getJson($this->api('habit-coordinators'))->assertJsonPath('pramuka.name', $t->name)->assertJsonPath('pmr', null)->assertJsonPath('mine', ['pramuka']);
+        // Kolom informasi Pramuka di menu Pembiasaan: hanya pembina Pramuka yang menulis, semua peran membaca.
+        $this->actingAs($t->user)->postJson($this->api('announcements'), ['title' => 'Jadwal Pramuka', 'body' => 'Senin pagi *apel*.', 'audience' => 'semua', 'category' => 'pramuka'])->assertCreated();
+        $this->actingAs($t->user)->postJson($this->api('announcements'), ['title' => 'X', 'body' => 'Y', 'audience' => 'semua', 'category' => 'pmr'])->assertForbidden();
+        $this->actingAs($this->s['student']->user)->getJson($this->api('announcements?category=pramuka'))->assertJsonCount(1)->assertJsonPath('0.can_delete', false);
 
         // Semua peran melihat dokumentasi koordinator.
-        $this->actingAs($this->s['student']->user)->getJson($this->api('habits?kind=creo'))->assertJsonCount(1)->assertJsonPath('0.can_delete', false);
+        $this->actingAs($this->s['student']->user)->getJson($this->api('habits?kind=pramuka'))->assertJsonCount(1)->assertJsonPath('0.can_delete', false);
         $this->actingAs($this->other->user)->getJson($this->api('habit-coordinators'))->assertOk()->assertJsonPath('mine', []);
-        $url = $this->actingAs($this->s['admin'])->getJson($this->api('habits?kind=creo'))->assertJsonCount(1)->assertJsonPath('0.can_delete', false)->json('0.url');
-        $this->assertStringContainsString('/berkas/pembiasaan/creo/', $url);
+        $url = $this->actingAs($this->s['admin'])->getJson($this->api('habits?kind=pramuka'))->assertJsonCount(1)->assertJsonPath('0.can_delete', false)->json('0.url');
+        $this->assertStringContainsString('/berkas/pembiasaan/pramuka/', $url);
         $this->get($url)->assertOk();
     }
 
     public function test_hapus_hanya_koordinator_atau_pengunggah(): void
     {
-        $this->actingAs($this->s['admin'])->putJson($this->api('info-coordinators/creo'), ['teacher_id' => $this->s['teacher']->id])->assertOk();
-        $id = $this->actingAs($this->s['teacher']->user)->post($this->api('habits'), ['kind' => 'creo', 'file' => $this->pdf()], ['Accept' => 'application/json'])->json('item.id');
+        $this->actingAs($this->s['admin'])->putJson($this->api('info-coordinators/pramuka'), ['teacher_id' => $this->s['teacher']->id])->assertOk();
+        $id = $this->actingAs($this->s['teacher']->user)->post($this->api('habits'), ['kind' => 'pramuka', 'file' => $this->pdf()], ['Accept' => 'application/json'])->json('item.id');
         $this->actingAs($this->other->user)->deleteJson($this->api('habits/'.$id))->assertForbidden();
         $this->actingAs($this->s['admin'])->deleteJson($this->api('habits/'.$id))->assertForbidden();
         $this->actingAs($this->s['teacher']->user)->deleteJson($this->api('habits/'.$id))->assertOk();
-        $this->assertSame([], Storage::disk('local')->allFiles('school_'.$this->s['school']->id.'/pembiasaan/creo'));
+        $this->assertSame([], Storage::disk('local')->allFiles('school_'.$this->s['school']->id.'/pembiasaan/pramuka'));
     }
 
     public function test_mp_library_koleksi_per_kelas_dibuka_dan_favorit(): void

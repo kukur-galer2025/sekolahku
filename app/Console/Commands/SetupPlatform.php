@@ -55,7 +55,7 @@ class SetupPlatform extends Command
 
         $step('1. Migrasi database', fn () => $run('migrate', ['--force' => true]));
 
-        if ((string) env('SUPERADMIN_PASSWORD') !== '' && $this->argument('email')) {
+        if ((string) \App\Support\EnvFile::get('SUPERADMIN_PASSWORD') !== '' && $this->argument('email')) {
             $step('2. Akun super-admin', fn () => $run('platform:superadmin', [
                 'username' => $this->argument('username'), 'email' => $this->argument('email'), '--from-env' => true,
             ]));

@@ -125,15 +125,16 @@ class BoardController extends Controller
         $settings['info_coordinators'] = array_merge((array) ($settings['info_coordinators'] ?? []), [$category => $teacher?->id]);
         $school->forceFill(['settings' => $settings])->save();
         $label = Announcement::CATEGORIES[$category];
-        $audit->log('info.coordinator', $teacher ? "Koordinator $label: {$teacher->name}" : "Koordinator $label dikosongkan", $school, $request->user());
+        $ekskul = \App\Support\Ekskul::has($category);
+        $peran = $ekskul ? 'Pembina' : 'Koordinator'; // ekstrakurikuler punya "pembina", bidang informasi punya "koordinator"
+        $audit->log('info.coordinator', $teacher ? "$peran $label: {$teacher->name}" : "$peran $label dikosongkan", $school, $request->user());
         if ($teacher?->user) {
-            $habit = in_array($category, ['creo', 'literasi'], true);
-            rescue(fn () => app(\App\Services\Notify\Notifier::class)->send([$teacher->user], 'coordinator', "Kamu ditunjuk koordinator $label",
-                $habit ? 'Isi informasi & dokumentasi '.$label.' di menu Pembiasaan.' : 'Tulis informasi bidang '.$label.' di menu Informasi.',
-                $habit ? '#/pembiasaan?k='.$category : '#/info?k='.$category));
+            rescue(fn () => app(\App\Services\Notify\Notifier::class)->send([$teacher->user], 'coordinator', $ekskul ? "Kamu ditunjuk pembina ekskul $label" : "Kamu ditunjuk koordinator $label",
+                $ekskul ? 'Isi informasi & dokumentasi '.$label.' di menu Ekstrakurikuler.' : 'Tulis informasi bidang '.$label.' di menu Informasi.',
+                $ekskul ? '#/pembiasaan?k='.$category : '#/info?k='.$category));
         }
 
-        return response()->json(['message' => $teacher ? "Koordinator $label: {$teacher->name}." : "Koordinator $label dikosongkan."]);
+        return response()->json(['message' => $teacher ? "$peran $label: {$teacher->name}." : "$peran $label dikosongkan."]);
     }
 
     /** @return array<string, string> bidang → nama koordinator */
@@ -163,7 +164,9 @@ class BoardController extends Controller
         // Hanya guru koordinator bidang itu yang menulis informasi (ditunjuk admin). Admin, guru lain, dan siswa membaca saja.
         $tid = $request->user()->teacher?->id;
         abort_unless($tid && Announcement::coordinatorId($d['category']) === $tid, 403,
-            'Hanya guru koordinator '.Announcement::CATEGORIES[$d['category']].' yang bisa mengirim informasi bidang ini.');
+            \App\Support\Ekskul::has($d['category'])
+                ? 'Hanya guru pembina '.Announcement::CATEGORIES[$d['category']].' yang bisa mengirim informasi ekskul ini.'
+                : 'Hanya guru koordinator '.Announcement::CATEGORIES[$d['category']].' yang bisa mengirim informasi bidang ini.');
 
         $file = $request->file('file');
         unset($d['file']);
@@ -180,7 +183,7 @@ class BoardController extends Controller
         rescue(fn () => app(\App\Services\Notify\Notifier::class)->send(
             \App\Models\User::query()->whereIn('role', $roles)->where('is_active', true)->get(),
             'announcement', 'Informasi '.Announcement::CATEGORIES[$d['category']].': '.$d['title'], \Illuminate\Support\Str::limit($d['body'], 140),
-            in_array($d['category'], ['creo', 'literasi'], true) ? '#/pembiasaan?k='.$d['category'] : '#/dash'));
+            \App\Support\Ekskul::has($d['category']) ? '#/pembiasaan?k='.$d['category'] : '#/dash'));
 
         return response()->json(['message' => 'Informasi terkirim ke dashboard.'], 201);
     }
