@@ -33,7 +33,10 @@ class CheckServer extends Command
         $this->row('GD mendukung WebP (logo & foto)', ! empty($gd['WebP Support']), ! empty($gd['WebP Support']) ? 'ya' : 'tidak');
         $this->row('Zip mendukung enkripsi AES (backup)', class_exists(\ZipArchive::class) && method_exists(\ZipArchive::class, 'setEncryptionName')
             && \ZipArchive::isEncryptionMethodSupported(\ZipArchive::EM_AES_256), 'libzip '.(defined('ZipArchive::LIBZIP_VERSION') ? \ZipArchive::LIBZIP_VERSION : '?'));
-        $this->row('fungsi proc_open (queue worker)', function_exists('proc_open') && ! in_array('proc_open', array_map('trim', explode(',', (string) ini_get('disable_functions'))), true), 'dibutuhkan runInBackground');
+        // Tidak wajib: jadwal memakai Artisan::call, antrean lewat cron queue:work, backup DB tanpa mysqldump
+        // (diuji: schedule:run & job aplikasi berjalan dengan proc_open diblokir). Hanya informasi.
+        $procOpen = function_exists('proc_open') && ! in_array('proc_open', array_map('trim', explode(',', (string) ini_get('disable_functions'))), true);
+        $this->row('fungsi proc_open (tidak wajib)', true, $procOpen ? 'ada' : 'diblokir hosting — aman, aplikasi tidak membutuhkannya');
 
         foreach (['storage/framework/cache', 'storage/framework/sessions', 'storage/framework/views', 'storage/logs', 'storage/app', 'bootstrap/cache'] as $d) {
             $this->row("folder $d bisa ditulis", is_writable(base_path($d)), base_path($d));
