@@ -1,5 +1,34 @@
 # Pasang MyPresence di Shared Hosting (cPanel)
 
+## Cara cepat: Terminal cPanel + GitHub (disarankan bila ada menu **Terminal**)
+
+Kode diambil langsung dari GitHub, jadi pembaruan cukup satu perintah. `.env` dan data sekolah (`storage/`) tidak pernah ditimpa.
+
+1. Langkah 1–3 di bawah (PHP 8.3, database, email) tetap dikerjakan dulu.
+2. cPanel → **Terminal**, jalankan (ganti `parama.sbs` dengan domain Anda):
+   ```
+   curl -fsSL https://raw.githubusercontent.com/kukur-galer2025/sekolahku/main/deploy/cpanel/update-from-github.sh -o ~/mp-update.sh
+   bash ~/mp-update.sh parama.sbs
+   ```
+   Skrip mengambil kode, memasang `vendor`, membuat `.env` (kunci acak), dan menyalin berkas web ke `public_html`
+   (isi lama `public_html` dipindah ke folder cadangan). Bila sudah ada pemasangan lama tanpa git, folder lama
+   diamankan dan `.env` + `storage/` lamanya dipakai kembali.
+3. Skrip berhenti dan meminta password database → edit `~/mypresence/.env` (`DB_PASSWORD`, `MAIL_PASSWORD`), lalu:
+   ```
+   bash ~/mypresence/deploy/cpanel/update-from-github.sh
+   ```
+4. Akun super-admin: `php ~/mypresence/artisan platform:superadmin superadmin email-anda@gmail.com`
+5. Lanjutkan **langkah 6, 7, 9, 10** di bawah (wildcard subdomain, Cloudflare, cron, uji).
+
+**Memperbarui** setelah ada perubahan di GitHub: `bash ~/mypresence/deploy/cpanel/update-from-github.sh`
+(situs masuk mode perbaikan beberapa detik, lalu otomatis online lagi — juga bila pembaruan gagal di tengah jalan).
+
+> Mengubah `.env` setelah pemasangan: jalankan `php ~/mypresence/artisan optimize` agar perubahan terbaca.
+
+---
+
+## Cara manual: unggah zip lewat File Manager (tanpa terminal)
+
 Untuk tahap awal / pilot. Semua lewat cPanel dan Cloudflare — **tanpa terminal**.
 Ganti `USER` dengan username cPanel Bro (terlihat di cPanel → kolom kanan "Current User" / "Home Directory").
 
