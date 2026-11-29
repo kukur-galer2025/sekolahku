@@ -10,7 +10,8 @@ Kode diambil langsung dari GitHub, jadi pembaruan cukup satu perintah. `.env` da
    curl -fsSL https://raw.githubusercontent.com/kukur-galer2025/sekolahku/main/deploy/cpanel/update-from-github.sh -o ~/mp-update.sh
    bash ~/mp-update.sh parama.sbs
    ```
-   Skrip mengambil kode, memasang `vendor`, membuat `.env` (kunci acak), dan menyalin berkas web ke `public_html`
+   Skrip mengambil kode, memasang `vendor` (bila hosting memblokir `proc_open` sehingga composer tidak bisa jalan,
+   `vendor` siap pakai diunduh otomatis dari branch `cpanel-vendor`), membuat `.env` (kunci acak), dan menyalin berkas web ke `public_html`
    (isi lama `public_html` dipindah ke folder cadangan). Bila sudah ada pemasangan lama tanpa git, folder lama
    diamankan dan `.env` + `storage/` lamanya dipakai kembali.
 3. Skrip berhenti dan meminta password database → edit `~/mypresence/.env` (`DB_PASSWORD`, `MAIL_PASSWORD`), lalu:
@@ -24,6 +25,9 @@ Kode diambil langsung dari GitHub, jadi pembaruan cukup satu perintah. `.env` da
 (situs masuk mode perbaikan beberapa detik, lalu otomatis online lagi — juga bila pembaruan gagal di tengah jalan).
 
 > Mengubah `.env` setelah pemasangan: jalankan `php ~/mypresence/artisan optimize` agar perubahan terbaca.
+>
+> **Untuk pengembang:** setiap kali `composer.lock` berubah, sesudah push ke `main` jalankan
+> `bash deploy/scripts/build-cpanel-vendor.sh` di komputer pengembang agar `vendor` untuk hosting ikut diperbarui.
 
 ---
 

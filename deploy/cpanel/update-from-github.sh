@@ -23,6 +23,19 @@ DOMAIN="${1:-}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 CPUSER="${USER:-$(whoami)}"
 
+# Skrip ini ikut diperbarui oleh git pull di bawah. Bash membaca skrip sedikit demi sedikit, jadi bila dijalankan dari
+# dalam folder aplikasi, jalankan salinannya agar berkas yang sedang dibaca tidak tertimpa di tengah jalan.
+if [ -z "${MP_REEXEC:-}" ]; then
+  SELF="$(readlink -f "$0" 2>/dev/null || echo "$0")"
+  case "$SELF" in
+    "$(readlink -f "$APP" 2>/dev/null || echo "$APP")"/*)
+      COPY="$(mktemp "${TMPDIR:-/tmp}/mp-update.XXXXXX")"; cp "$SELF" "$COPY"
+      MP_REEXEC="$COPY" exec bash "$COPY" "$@" ;;
+  esac
+elif [ -f "$MP_REEXEC" ]; then
+  trap 'rm -f "$MP_REEXEC"' EXIT
+fi
+
 say()  { printf '\n\033[1;34m▶ %s\033[0m\n' "$*"; }
 ok()   { printf '  \033[32m✓\033[0m %s\n' "$*"; }
 warn() { printf '  \033[33m!\033[0m %s\n' "$*"; }
@@ -51,7 +64,7 @@ if [ -d "$APP/.git" ]; then
     if "$PHP" "$APP/artisan" down --retry=30 >/dev/null 2>&1; then
       ok "mode perbaikan aktif sementara"
       # Apa pun yang terjadi (sukses atau gagal di tengah), situs dihidupkan lagi saat skrip berakhir.
-      trap '"$PHP" "$APP/artisan" up >/dev/null 2>&1 || true' EXIT
+      trap '"$PHP" "$APP/artisan" up >/dev/null 2>&1 || true; [ -n "${MP_REEXEC:-}" ] && rm -f "$MP_REEXEC"' EXIT
     fi
   fi
   git -C "$APP" fetch --quiet origin "$BRANCH"
@@ -83,8 +96,28 @@ cd "$APP"
 mkdir -p storage/app/private storage/app/public storage/framework/cache/data storage/framework/sessions storage/framework/views storage/framework/testing storage/logs bootstrap/cache
 chmod -R u+rwX,g+rwX storage bootstrap/cache 2>/dev/null || true
 
-# ── Composer (vendor tidak ikut di GitHub) ─────────────────────────────────
-say "Memasang dependensi PHP (composer)"
+# ── Dependensi PHP / vendor (tidak ikut di branch main) ────────────────────
+say "Memasang dependensi PHP (vendor)"
+VENDOR_URL="${MP_VENDOR_URL:-https://raw.githubusercontent.com/kukur-galer2025/sekolahku/cpanel-vendor}"
+LOCK="$(git -C "$APP" rev-parse HEAD:composer.lock | cut -c1-12)"   # versi dependensi = hash composer.lock di git
+if ! "$PHP" -r 'exit(function_exists("proc_open") ? 0 : 1);' 2>/dev/null; then
+  # Hosting memblokir proc_open → composer tidak bisa jalan. Pakai vendor siap pakai yang dirakit dari composer.lock yang sama.
+  if [ -f vendor/autoload.php ] && [ "$(cat vendor/.mp-lock 2>/dev/null)" = "$LOCK" ]; then
+    ok "vendor sudah sesuai (versi $LOCK)"
+  else
+    TMPZ="$HOME/.mp-vendor-$LOCK.zip"
+    curl -fsSL "$VENDOR_URL/vendor-$LOCK.zip" -o "$TMPZ" \
+      || fail "vendor-$LOCK.zip belum tersedia di GitHub (branch cpanel-vendor). Minta Parama Tech menjalankan deploy/scripts/build-cpanel-vendor.sh."
+    rm -rf vendor.baru && mkdir vendor.baru
+    "$PHP" -r '$z = new ZipArchive; if ($z->open($argv[1]) !== true || ! $z->extractTo($argv[2])) { fwrite(STDERR, "zip rusak\n"); exit(1); } $z->close();' "$TMPZ" vendor.baru \
+      || fail "vendor-$LOCK.zip tidak bisa diekstrak (extension zip PHP aktif?)."
+    [ -f vendor.baru/autoload.php ] || fail "vendor-$LOCK.zip tidak berisi autoload.php."
+    rm -rf vendor.lama; [ -d vendor ] && mv vendor vendor.lama; mv vendor.baru vendor; rm -rf vendor.lama "$TMPZ"
+    echo "$LOCK" > vendor/.mp-lock
+    rm -f bootstrap/cache/packages.php bootstrap/cache/services.php   # dibuat ulang otomatis dari vendor baru
+    ok "vendor siap pakai diunduh dari GitHub (versi $LOCK; hosting memblokir proc_open)"
+  fi
+else
 COMPOSER=""
 # Hanya composer berbentuk berkas PHP/phar yang bisa dijalankan dengan PHP 8.2+ di atas; skrip pembungkus shell dilewati.
 is_php_file() { [ -f "$1" ] && { head -c 200 "$1" | grep -qa 'php' || head -c 4 "$1" | grep -qa '<?ph'; }; }
@@ -100,9 +133,11 @@ if [ -z "$COMPOSER" ]; then
   ok "composer dipasang di $COMPOSER"
 fi
 COMPOSER_MEMORY_LIMIT=-1 "$PHP" "$COMPOSER" install --no-dev --optimize-autoloader --no-interaction --no-progress --quiet \
-  || fail "composer install gagal. Bila pesannya tentang proc_open, hosting memblokirnya: minta Parama Tech paket zip berisi vendor."
+  || fail "composer install gagal."
+echo "$LOCK" > vendor/.mp-lock
+ok "vendor dipasang dengan composer"
+fi
 [ -f vendor/autoload.php ] || fail "vendor/autoload.php tidak terbentuk."
-ok "vendor siap"
 
 # ── .env (hanya dibuat bila belum ada; tidak pernah ditimpa) ──────────────
 if [ ! -f .env ]; then
