@@ -170,6 +170,9 @@ Route::prefix('api')->group(function () {
     Route::middleware('role:admin,teacher')->group(function () {
         Route::get('classrooms/{classroom}/qr', [AttendanceController::class, 'qr']);
         Route::get('classrooms/{classroom}/attendance', [AttendanceController::class, 'classroom']);
+        // Rekap bulanan / semester per kelas (rapor, laporan dinas, BOS): tampilan + unduh Excel / PDF.
+        Route::get('classrooms/{classroom}/attendance-recap', [\App\Http\Controllers\Api\AttendanceRecapController::class, 'show'])->whereNumber('classroom')->middleware('throttle:60,1');
+        Route::get('classrooms/{classroom}/attendance-recap/export', [\App\Http\Controllers\Api\AttendanceRecapController::class, 'export'])->whereNumber('classroom')->middleware('throttle:20,1');
         Route::put('students/{student}/attendance', [AttendanceController::class, 'correct']);
         Route::get('classrooms', [ClassroomController::class, 'index']);
         Route::get('classrooms/{classroom}/qr.svg', [AttendanceController::class, 'qrSvg']);

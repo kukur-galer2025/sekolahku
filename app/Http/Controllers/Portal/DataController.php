@@ -43,13 +43,19 @@ class DataController extends Controller
         ]);
     }
 
-    public function classrooms(\App\Tenancy\TenantContext $tenant): View
+    public function classrooms(Request $request, \App\Tenancy\TenantContext $tenant): View
     {
         $school = $tenant->get();
         $order = array_flip($school->grades());
+        // Periode rekap absensi untuk tautan unduh Excel/PDF per kelas (hanya nilai dari daftar pilihan).
+        $choices = \App\Services\AttendanceRecap::choices($school);
+        $rekap = (string) $request->query('rekap', '');
+        if (! isset($choices[$rekap])) {
+            $rekap = array_key_first($choices);
+        }
 
         return view('portal.classrooms', [
-            'school' => $school, 'grades' => $school->grades(),
+            'school' => $school, 'grades' => $school->grades(), 'choices' => $choices, 'rekap' => $rekap,
             'classrooms' => Classroom::query()->with('homeroomTeacher:id,name')
                 ->withCount(['students' => fn ($q) => $q->where('is_active', true), 'schedules'])
                 ->get()->sortBy([fn ($a, $b) => ($order[$a->grade] ?? 99) <=> ($order[$b->grade] ?? 99), ['name', 'asc']])->values(),

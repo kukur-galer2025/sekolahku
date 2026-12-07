@@ -241,9 +241,9 @@ export const PAGES = {
     const id = q.kelas || first;
     if (!id) { el.innerHTML = hdr('Absensi QR') + empty('Belum ada kelas.', 'Tambahkan kelas lewat impor data.'); return; }
     el.innerHTML = hdr(isAdmin() ? 'Absensi QR' : 'Absensi Masuk Kelas', 'QR kelas untuk dipindai siswa dari aplikasi, dan rekap presensi hari ini',
-      `<select id="kls" aria-label="Kelas" style="max-width:220px">${html}</select>`) + '<div id="qrc"></div><div id="rek"></div>';
+      `<select id="kls" aria-label="Kelas" style="max-width:220px">${html}</select>`) + '<div id="qrc"></div><div id="rek"></div><div id="rkp"></div>';
     $('#kls', el).onchange = (e) => go('qr', { kelas: e.target.value });
-    await Promise.all([qrCard($('#qrc', el), id), rekap($('#rek', el), id)]);
+    await Promise.all([qrCard($('#qrc', el), id), rekap($('#rek', el), id), rekapPeriode($('#rkp', el), id)]);
   },
 
   // ── Data guru (admin) ───────────────────────────────────────────
@@ -734,6 +734,46 @@ async function rekap(box, id) {
     try { await api('students/' + b.dataset.s + '/attendance', { method: 'PUT', body: { status: b.dataset.v } }); toast('Presensi dikoreksi.'); rekap(box, id); } catch (x) { toast(x.message, true); }
   }));
   $('#rf', box).onclick = () => rekap(box, id);
+}
+
+/**
+ * Rekap absensi bulanan / semester per kelas (rapor, laporan dinas, BOS) + unduh Excel / PDF.
+ * Hanya tampil untuk admin, wali kelas, dan guru yang mengajar kelas ini (server menolak yang lain → kartu tidak tampil).
+ */
+async function rekapPeriode(box, id, opt = {}) {
+  const params = opt.jenis === 'semester' ? { semester: opt.semester, tahun: opt.tahun } : (opt.bulan ? { bulan: opt.bulan } : {});
+  const qs = new URLSearchParams(params).toString();
+  let r;
+  try { r = await api('classrooms/' + id + '/attendance-recap' + (qs ? '?' + qs : '')); } catch (x) {
+    box.innerHTML = x.status === 403 ? '' : `<div class="card"><div class="alert er">${esc(x.message)}</div></div>`;
+    return;
+  }
+  const sem = r.period.kind === 'semester';
+  const curSem = sem ? r.period.key.split('-')[0] : r.current_semester;
+  const curYear = sem ? r.period.key.split('-')[1] : r.years[0];
+  const exp = (f) => `/api/classrooms/${id}/attendance-recap/export?format=${f}${qs ? '&' + qs : ''}`;
+  const pct = (p) => (p === null ? '-' : String(p).replace('.', ',') + '%');
+  box.innerHTML = `<div class="card"><b>${ti('calendar-week')} Rekap bulanan &amp; semester</b>
+    <p class="mu" style="margin:4px 0 10px">Untuk rapor, laporan ke dinas, dan administrasi BOS. Unduh Excel untuk diolah, atau PDF siap cetak dengan kolom tanda tangan wali kelas.</p>
+    <form id="rpf" class="row">
+      <div><label for="rpj">Periode</label><select id="rpj" name="jenis"><option value="bulan" ${sem ? '' : 'selected'}>Bulanan</option><option value="semester" ${sem ? 'selected' : ''}>Semester</option></select></div>
+      <div data-j="bulan" ${sem ? 'hidden' : ''}><label for="rpb">Bulan</label><select id="rpb" name="bulan">${r.months.map((m) => `<option value="${m.value}" ${!sem && m.value === r.period.key ? 'selected' : ''}>${esc(m.label)}</option>`).join('')}</select></div>
+      <div data-j="semester" ${sem ? '' : 'hidden'}><label for="rps">Semester</label><select id="rps" name="semester"><option value="ganjil" ${curSem === 'ganjil' ? 'selected' : ''}>Ganjil (Jul–Des)</option><option value="genap" ${curSem === 'genap' ? 'selected' : ''}>Genap (Jan–Jun)</option></select></div>
+      <div data-j="semester" ${sem ? '' : 'hidden'}><label for="rpt">Tahun ajaran</label><select id="rpt" name="tahun">${r.years.map((y) => `<option ${y === curYear ? 'selected' : ''}>${esc(y)}</option>`).join('')}</select></div>
+      <button class="btn nf">Tampilkan</button>
+    </form>
+    <p style="margin:12px 0 8px"><b>${esc(r.period.label)}</b><span class="mu"> · ${r.effective_days} hari efektif${r.effective_days ? ' (' + fd(r.counted_from) + ' – ' + fd(r.counted_until) + ')' : ''} · Hadir ${r.totals.H} · Sakit ${r.totals.S} · Izin ${r.totals.I} · Alpa ${r.totals.A}</span></p>
+    <div class="row" style="margin-bottom:10px"><a class="btn nf" href="${exp('xlsx')}" download>${ti('file-spreadsheet')} Unduh Excel</a><a class="btn o nf" href="${exp('pdf')}" download>${ti('file-type-pdf')} Unduh PDF</a></div>
+    ${table(['No', 'NIS', 'Nama', 'H', 'S', 'I', 'A', 'Terlambat', '% Hadir'], r.rows.map((x) => [x.no, esc(x.student.nis), esc(x.student.name) + (x.note ? ` <span class="mu">(${esc(x.note)})</span>` : ''),
+      x.H, x.S, x.I, x.A ? `<b style="color:var(--er)">${x.A}</b>` : 0, x.late, pct(x.percent)]), 'Belum ada siswa di kelas ini.')}
+    <p class="mu" style="margin:8px 0 0;font-size:12px">% hadir = hari hadir dibanding hari efektif. Siswa yang pindah kelas tetap tercantum dengan catatan saat masih di kelas ini.</p></div>`;
+  const f = $('#rpf', box);
+  f.jenis.onchange = () => $$('[data-j]', f).forEach((d) => (d.hidden = d.dataset.j !== f.jenis.value));
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const b = $('button', f); b.disabled = true;
+    try { await rekapPeriode(box, id, { jenis: f.jenis.value, bulan: f.bulan.value, semester: f.semester.value, tahun: f.tahun.value }); } catch (x) { toast(x.message, true); b.disabled = false; }
+  };
 }
 
 async function devices(userId, name) {

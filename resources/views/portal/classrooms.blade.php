@@ -36,18 +36,24 @@
 </div>
 
 <div class="card">
+  <form method="get" action="{{ route('portal.classrooms') }}" style="display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin-bottom:12px">
+    <div style="flex:1 1 220px;max-width:340px"><label for="rekap">Periode rekap absensi (rapor, laporan dinas, BOS)</label>
+      <select id="rekap" name="rekap">@foreach ($choices as $v => $label)<option value="{{ $v }}" @selected($v === $rekap)>{{ $label }}</option>@endforeach</select></div>
+    <button class="btn o" type="submit">Pilih periode</button>
+  </form>
   <div class="sc">
     <table>
-      <tr><th>Kelas</th><th>Tingkat</th><th>Siswa aktif</th><th>Wali kelas</th><th>Jadwal</th><th></th></tr>
+      <tr><th>Kelas</th><th>Tingkat</th><th>Siswa aktif</th><th>Wali kelas</th><th>Jadwal</th><th>Rekap {{ $choices[$rekap] }}</th><th></th></tr>
       @forelse ($classrooms as $c)
         <tr>
           <td><a href="{{ route('portal.students', ['kelas' => $c->id]) }}"><b>{{ $c->name }}</b></a></td><td>{!! $c->grade ? e($c->grade) : '<span class="pl wr">Belum dikenali</span>' !!}</td><td>{{ $c->students_count }}</td>
           <td>{!! $c->homeroomTeacher ? e($c->homeroomTeacher->name) : '<span class="pl wr">Belum ditetapkan</span>' !!}</td>
           <td>{!! $c->schedules_count ? e($c->schedules_count.' blok') : '<span class="pl mu">Belum ada</span>' !!}</td>
+          <td style="white-space:nowrap"><a href="/api/classrooms/{{ $c->id }}/attendance-recap/export?format=xlsx&amp;{{ $rekap }}" download>Excel</a> · <a href="/api/classrooms/{{ $c->id }}/attendance-recap/export?format=pdf&amp;{{ $rekap }}" download>PDF</a></td>
           <td>@if (! $c->students_count && ! $c->schedules_count)<form method="post" action="{{ route('portal.classrooms.destroy', $c) }}" data-confirm="Hapus kelas {{ $c->name }}?">@csrf<button class="linkbtn" type="submit">Hapus</button></form>@endif</td>
         </tr>
       @empty
-        <tr><td colspan="6" class="mu">Belum ada kelas. Pakai "Buat kelas otomatis" di atas, atau impor data siswa.</td></tr>
+        <tr><td colspan="7" class="mu">Belum ada kelas. Pakai "Buat kelas otomatis" di atas, atau impor data siswa.</td></tr>
       @endforelse
     </table>
   </div>
