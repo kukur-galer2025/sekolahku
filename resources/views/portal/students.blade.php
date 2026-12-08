@@ -32,7 +32,7 @@
               <details><summary class="linkbtn">Mutasi / keluar</summary>
                 <form method="post" action="{{ route('portal.students.exit', $s) }}" style="display:grid;gap:6px;margin-top:6px;min-width:220px">@csrf
                   <select name="type" aria-label="Jenis">@foreach (\App\Services\Lifecycle\Exits::STUDENT_TYPES as $v => $l)<option value="{{ $v }}">{{ $l }}</option>@endforeach</select>
-                  <input type="date" name="date" value="{{ now()->toDateString() }}" required aria-label="Tanggal">
+                  <input type="date" name="date" value="{{ app(\App\Tenancy\TenantContext::class)->get()->localNow()->toDateString() }}" required aria-label="Tanggal">
                   <input name="reason" maxlength="255" placeholder="Keterangan (mis. pindah ke SMPN 2)" aria-label="Keterangan">
                   <button class="btn o nf" type="submit" data-confirm="Nonaktifkan akun siswa ini? Riwayat kehadiran tetap tersimpan.">Simpan</button>
                 </form></details>

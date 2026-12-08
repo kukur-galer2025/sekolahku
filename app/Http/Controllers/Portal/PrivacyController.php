@@ -102,7 +102,7 @@ class PrivacyController extends Controller
             'student_ids.*' => ['integer'],
             'method' => ['required', Rule::in(['kertas', 'elektronik'])],
             'ref' => ['required', 'string', 'max:200'],
-            'consent_date' => ['required', 'date', 'before_or_equal:today'],
+            'consent_date' => ['required', 'date', 'before_or_equal:'.$this->tenant->get()->localNow()->toDateString()],
             'action' => ['required', Rule::in(['record', 'revoke'])],
         ], [], ['student_ids' => 'siswa', 'ref' => 'keterangan bukti', 'consent_date' => 'tanggal persetujuan']);
 

@@ -4,6 +4,7 @@ namespace App\Services\Import;
 
 use App\Models\Classroom;
 use App\Models\Schedule;
+use App\Models\TeacherClassEntry;
 use App\Models\Teacher;
 
 /**
@@ -98,6 +99,7 @@ class ScheduleImport
         foreach ($this->clashes($out['rows']) as $w) {
             $out['warnings'][] = $w;
         }
+        array_push($out['errors'], ...$this->tooLong($out['rows'], ['class' => ['Nama kelas', 64], 'subject' => ['Mata pelajaran', 255]]));
         if (! $out['rows'] && ! $out['errors']) {
             $out['errors'][] = 'Tidak ada jadwal terbaca. Gunakan format jadwal (kolom HARI, JAM KE, KELAS, MATA PELAJARAN, GURU).';
         }
@@ -186,10 +188,19 @@ class ScheduleImport
         foreach ($out['new_classes'] as $key => $name) {
             $made[$key] = Classroom::create(['name' => $name])->id; // tingkat diisi otomatis sesuai jenjang
         }
+        // Catatan "masuk kelas" menunjuk ke blok jadwal. Ingat dulu pasangannya, lalu sambungkan ke blok baru yang sama
+        // (guru, kelas, hari, jam mulai), agar guru yang sudah absen tidak tampil "belum masuk" setelah impor ulang.
+        $slot = fn (Schedule $s) => implode('|', [$s->teacher_id, $s->classroom_id, $s->day, $s->period_start]);
+        $linked = TeacherClassEntry::query()->whereNotNull('schedule_id')->get(['id', 'schedule_id'])->groupBy('schedule_id');
+        $old = Schedule::query()->whereIn('id', $linked->keys())->get()->mapWithKeys(fn (Schedule $s) => [$slot($s) => $linked[$s->id]->pluck('id')->all()]);
+
         Schedule::query()->delete();
         foreach ($rows as $r) {
             $r['classroom_id'] ??= $made[$r['class_key']];
-            Schedule::create(collect($r)->only(['classroom_id', 'teacher_id', 'subject', 'day', 'period_start', 'period_count'])->all());
+            $new = Schedule::create(collect($r)->only(['classroom_id', 'teacher_id', 'subject', 'day', 'period_start', 'period_count'])->all());
+            if ($ids = $old->pull($slot($new))) {
+                TeacherClassEntry::query()->whereIn('id', $ids)->update(['schedule_id' => $new->id]);
+            }
         }
 
         return ['result' => ['Blok jadwal' => count($rows), 'Kelas' => count(array_unique(array_column($rows, 'class_key'))), 'Kelas baru' => count($made)], 'credentials' => []];

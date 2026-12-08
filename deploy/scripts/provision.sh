@@ -24,7 +24,7 @@ echo "==> [1/10] Paket sistem"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
 apt-get install -y -qq nginx mysql-server redis-server supervisor unzip git curl ufw fail2ban cron logrotate \
-  php8.3-fpm php8.3-cli php8.3-mysql php8.3-sqlite3 php8.3-mbstring php8.3-xml php8.3-curl php8.3-zip \
+  php8.3-fpm php8.3-cli php8.3-mysql php8.3-mbstring php8.3-xml php8.3-curl php8.3-zip \
   php8.3-gd php8.3-intl php8.3-bcmath php8.3-redis php8.3-opcache composer
 timedatectl set-timezone Asia/Jakarta || true
 

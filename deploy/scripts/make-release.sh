@@ -9,7 +9,7 @@ DST="$TMP/mypresence"
 mkdir -p "$DST"
 tar -C "$ROOT" -cf - \
   --exclude=./vendor --exclude=./node_modules --exclude=./.env --exclude='./.env.*.bak' --exclude=./.git \
-  --exclude=./database/database.sqlite --exclude=./.phpunit.result.cache --exclude=./.phpunit.cache \
+  --exclude=./.phpunit.result.cache --exclude=./.phpunit.cache \
   --exclude=./composer.dev.json --exclude=./composer.dev.lock --exclude=./bootstrap/cache/*.php \
   --exclude='./storage/logs/*' --exclude='./storage/framework/cache/data/*' --exclude='./storage/framework/sessions/*' \
   --exclude='./storage/framework/views/*' --exclude='./storage/app/private/*' --exclude='./storage/app/public/*' \

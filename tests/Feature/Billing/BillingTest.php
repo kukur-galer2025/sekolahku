@@ -234,6 +234,26 @@ class BillingTest extends TestCase
         $this->actingAs($this->s['admin'])->get($this->at($this->s['school'], 'langganan/tagihan/'.$inv->id.'/cetak'))->assertSee('KWITANSI')->assertSee('LUNAS');
     }
 
+    public function test_bayar_lewat_tautan_lama_tetap_melunasi_tagihan(): void
+    {
+        // "Bayar" ditekan lagi setelah 12 jam → transaksi ke-2 dibuat; tautan ke-1 masih berlaku di gateway.
+        $inv = $this->withGatewayRef($this->invoice());
+        $old = clone $inv;
+        $inv->forceFill(['gateway_ref' => str_replace('/', '-', $inv->number).'-2', 'checkout_attempts' => 2])->save();
+
+        // Sekolah membayar memakai tautan ke-1.
+        $this->fakeMidtransStatus($old);
+        $this->postJson($this->central('webhooks/midtrans'), $this->midtransBody($old))->assertOk()->assertJson(['status' => 'ok']);
+        $this->assertSame('paid', $inv->fresh()->status);
+        $this->assertSame(SchoolStatus::Active, $this->school()->status);
+
+        // Nomor percobaan yang tidak pernah dibuat tidak dikenali.
+        $ghost = clone $inv;
+        $ghost->gateway_ref = str_replace('/', '-', $inv->number).'-9';
+        $this->fakeMidtransStatus($ghost);
+        $this->postJson($this->central('webhooks/midtrans'), $this->midtransBody($ghost))->assertOk()->assertJson(['status' => 'ignored']);
+    }
+
     public function test_webhook_midtrans_palsu_ditolak(): void
     {
         $inv = $this->withGatewayRef($this->invoice());

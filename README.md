@@ -109,7 +109,7 @@ juga, gunakan mode `dynamic` (QR berganti tiap 30 detik di layar guru) untuk kel
 ```bash
 composer install
 cp .env.example .env && php artisan key:generate
-touch database/database.sqlite          # atau ganti ke MySQL di .env
+# Buat database MySQL `mypresence` (aplikasi) dan `mypresence_test` (khusus tes, dikosongkan tiap tes)
 php artisan migrate --seed
 herd link mypresence                    # lalu buka http://demo.mypresence.test
 ```
@@ -263,7 +263,7 @@ Monitoring: `/up` (hidup, tanpa token) dan `/health?token=HEALTH_TOKEN` (databas
 untuk UptimeRobot/BetterStack; error produksi dikirim ke `OPS_ALERT_EMAIL` (maks. 1×/15 menit per jenis).
 Super-admin produksi: `php artisan platform:superadmin {username} {email}` (jangan `db:seed` di produksi).
 
-Diuji: 160 tes di SQLite **dan** MySQL 8.0 (server Dolt), uji browser end-to-end PWA (scan QR dari kamera, offline,
+Diuji: seluruh tes berjalan di MySQL (database `mypresence_test`), uji browser end-to-end PWA (scan QR dari kamera, offline,
 guru, admin), dan uji `deploy.sh` (rilis, rilis kedua, rollback) sebagai user non-root.
 
 ## Tes

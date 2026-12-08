@@ -54,6 +54,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->replace(\Illuminate\Http\Middleware\TrustProxies::class, \App\Http\Middleware\TrustProxies::class);
         $middleware->alias(['tenant' => IdentifyTenant::class, 'role' => RequireRole::class, 'admin.verified' => \App\Http\Middleware\EnsureAdminEmailVerified::class, 'panel.ip' => \App\Http\Middleware\RestrictPanelIp::class, 'panel.2fa' => \App\Http\Middleware\RequirePanelTwoFactor::class, 'plan' => \App\Http\Middleware\EnforcePlanFeatures::class, 'library.protect' => \App\Http\Middleware\ProtectLibraryContent::class]);
         $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
+        $middleware->append(\App\Http\Middleware\ScalarQuery::class);
         // Webhook gateway pembayaran tidak membawa token CSRF; keasliannya diverifikasi di BillingService.
         $middleware->validateCsrfTokens(except: ['webhooks/*']);
         // Tenant harus dikenali sebelum autentikasi membaca pengguna dari sesi.

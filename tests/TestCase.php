@@ -19,6 +19,15 @@ abstract class TestCase extends BaseTestCase
 {
     use RefreshDatabase;
 
+    /** Pengaman: RefreshDatabase mengosongkan database, jadi tes hanya boleh jalan di database berakhiran _test. */
+    protected function beforeRefreshingDatabase(): void
+    {
+        $db = (string) config('database.connections.'.config('database.default').'.database');
+        if (! str_ends_with($db, '_test')) {
+            throw new \RuntimeException("Tes dihentikan: database \"$db\" bukan database tes (harus berakhiran _test). Data lokal tidak disentuh.");
+        }
+    }
+
     protected function tenant(): TenantContext
     {
         return app(TenantContext::class);

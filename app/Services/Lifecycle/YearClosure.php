@@ -176,7 +176,7 @@ class YearClosure
                 ]);
 
                 if ($kind === 'lulus') {
-                    $s->forceFill(['status' => 'lulus', 'is_active' => false, 'left_at' => now()->toDateString(), 'left_reason' => "Lulus tahun ajaran {$from}", 'classroom_id' => null])->saveQuietly();
+                    $s->forceFill(['status' => 'lulus', 'is_active' => false, 'left_at' => $school->localNow()->toDateString(), 'left_reason' => "Lulus tahun ajaran {$from}", 'classroom_id' => null])->saveQuietly();
                     $graduates[] = $s->user_id;
 
                     continue;

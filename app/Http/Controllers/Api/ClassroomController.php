@@ -33,6 +33,8 @@ class ClassroomController extends Controller
 
     public function destroy(Classroom $classroom): JsonResponse
     {
+        $used = $classroom->deletionBlockers();
+        abort_if((bool) $used, 422, 'Kelas '.$classroom->name.' masih punya data ('.implode(', ', $used).'), jadi tidak bisa dihapus.');
         $classroom->delete();
 
         return response()->json(null, 204);

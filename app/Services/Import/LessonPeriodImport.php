@@ -52,6 +52,7 @@ class LessonPeriodImport
             }
         }
 
+        array_push($out['errors'], ...$this->tooLong($out['rows'], ['label' => ['Nama sesi', 32]]));
         if (! $out['rows'] && ! $out['errors']) {
             $out['errors'][] = 'Kolom Mulai dan Selesai tidak ditemukan atau tidak ada baris jam yang valid.';
         }

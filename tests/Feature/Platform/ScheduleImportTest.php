@@ -5,6 +5,7 @@ namespace Tests\Feature\Platform;
 use App\Models\DataImport;
 use App\Models\Schedule;
 use App\Models\Teacher;
+use App\Models\TeacherClassEntry;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -55,6 +56,35 @@ class ScheduleImportTest extends TestCase
             $this->assertSame($s['teacher']->id, $mat->teacher_id);
             $this->assertSame('Sari Wulandari, S.Pd.', Schedule::where('subject', 'Biologi')->first()->teacher->name);
             $this->assertNull(Schedule::where('subject', 'Kimia')->value('teacher_id'));
+        });
+    }
+
+    public function test_impor_ulang_jadwal_tidak_melepas_catatan_masuk_kelas(): void
+    {
+        Storage::fake('local');
+        $s = $this->makeSchool(['subdomain' => 'smkn1']);
+        $import = function () use ($s) {
+            $path = tempnam(sys_get_temp_dir(), 'j').'.xlsx';
+            $w = new Writer;
+            $w->openToFile($path);
+            $w->addRow(Row::fromValues(['HARI', 'JAM KE', 'KELAS', 'MATA PELAJARAN', 'GURU']));
+            $w->addRow(Row::fromValues(['Senin', '1-2', 'X-FKK 1', 'Matematika', '3301010101']));
+            $w->close();
+            $this->actingAs($s['admin'])->post($this->at($s['school'], 'impor/schedules'), ['file' => new UploadedFile($path, 'jadwal.xlsx', null, null, true)]);
+            $i = $this->tenant()->run($s['school'], fn () => DataImport::latest('id')->first());
+            $this->actingAs($s['admin'])->post($this->at($s['school'], "impor/{$i->id}/konfirmasi"), ['mode' => 'add']);
+        };
+
+        $import();
+        $this->tenant()->run($s['school'], function () use ($s) {
+            $b = Schedule::query()->firstOrFail();
+            TeacherClassEntry::create(['teacher_id' => $s['teacher']->id, 'schedule_id' => $b->id, 'classroom_id' => $b->classroom_id, 'subject' => $b->subject,
+                'period_start' => 1, 'period_end' => 2, 'date' => '2026-11-16', 'entered_at' => now(), 'is_late' => false, 'method' => 'qr']);
+        });
+        $import();
+
+        $this->tenant()->run($s['school'], function () {
+            $this->assertSame(Schedule::query()->firstOrFail()->id, TeacherClassEntry::query()->firstOrFail()->schedule_id);
         });
     }
 }

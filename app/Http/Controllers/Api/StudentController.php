@@ -86,13 +86,15 @@ class StudentController extends Controller
         $request->merge(['nis' => preg_replace('/\s+/', '', (string) $request->input('nis'))]);
 
         $data = $request->validate([
-            'nis' => ['required', 'string', 'max:32', Rule::unique('students')->where('school_id', $tenant->id())->ignore($s?->id)],
+            // NIS sekaligus username login: tidak boleh sama dengan akun lain (admin/guru/siswa).
+            'nis' => ['required', 'string', 'max:32', Rule::unique('students')->where('school_id', $tenant->id())->ignore($s?->id),
+                Rule::unique('users', 'username')->where('school_id', $tenant->id())->ignore($s?->user_id)],
             'nisn' => ['nullable', 'string', 'max:32'],
             'name' => ['required', 'string', 'max:255'],
             'classroom_id' => ['nullable', 'integer'],
             'birth_date' => ['nullable', 'date_format:Y-m-d'],
             'class_role' => ['nullable', Rule::in(array_keys(Student::CLASS_ROLES))],
-        ]);
+        ], ['nis.unique' => 'NIS ini sudah dipakai akun lain di sekolah ini.']);
 
         if (! empty($data['classroom_id']) && ! Classroom::find($data['classroom_id'])) {
             abort(422, 'Kelas tidak ditemukan di sekolah ini.');

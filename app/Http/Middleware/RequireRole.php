@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Tenancy\TenantContext;
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -25,6 +26,20 @@ class RequireRole
             return $json
                 ? response()->json(['message' => 'Silakan masuk terlebih dahulu.'], 401)
                 : redirect()->guest(route($this->tenant->check() ? 'portal.login' : 'panel.login'));
+        }
+
+        // Sesi lama gugur bila akun dinonaktifkan (guru mutasi/pensiun, siswa keluar, impor ganti-total)
+        // atau password-nya sudah diganti/direset sejak sesi ini dipakai.
+        if (! $user->is_active || $this->passwordChangedElsewhere($request, $user)) {
+            Auth::guard('web')->logout();
+            if ($request->hasSession()) {
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+            }
+
+            return $json
+                ? response()->json(['message' => 'Sesi berakhir: akun dinonaktifkan atau password sudah diganti. Silakan masuk lagi.'], 401)
+                : redirect()->route($this->tenant->check() ? 'portal.login' : 'panel.login');
         }
 
         if ($this->tenant->check() && (int) $user->school_id !== $this->tenant->id()) {
@@ -58,7 +73,24 @@ class RequireRole
                 : abort(403, 'Akun alumni hanya bisa melihat rekap kehadiran.');
         }
 
-        return $next($request);
+        $response = $next($request);
+        // Dicatat sesudah permintaan: ganti password sendiri memperbarui sesi ini, bukan mengeluarkannya.
+        if (($current = Auth::user()) && $request->hasSession()) {
+            $request->session()->put(self::PASSWORD_KEY, [$current->getAuthIdentifier(), hash('sha256', (string) $current->getAuthPassword())]);
+        }
+
+        return $response;
+    }
+
+    private const PASSWORD_KEY = 'mp.password';
+
+    /** Hanya membandingkan dengan catatan milik pengguna yang sama (ganti akun di sesi yang sama bukan masalah). */
+    private function passwordChangedElsewhere(Request $request, $user): bool
+    {
+        $seen = $request->hasSession() ? $request->session()->get(self::PASSWORD_KEY) : null;
+
+        return is_array($seen) && ($seen[0] ?? null) === $user->getAuthIdentifier()
+            && ! hash_equals((string) ($seen[1] ?? ''), hash('sha256', (string) $user->getAuthPassword()));
     }
 
     /** Alumni tetap boleh keluar, ganti password, menandai notifikasi, dan mengatur push. */

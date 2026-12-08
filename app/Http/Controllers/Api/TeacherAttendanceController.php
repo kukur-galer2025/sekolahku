@@ -55,6 +55,12 @@ class TeacherAttendanceController extends Controller
 
     // ── Admin ────────────────────────────────────────────────────────
 
+    /** Tanggal sampai hari ini menurut zona waktu sekolah ("today" bawaan memakai UTC: salah sebelum pukul 07.00 WIB). */
+    private function pastDateRules(): array
+    {
+        return ['required', 'date_format:Y-m-d', 'before_or_equal:'.$this->tenant->get()->localNow()->toDateString()];
+    }
+
     private function date(Request $request): CarbonImmutable
     {
         $school = $this->tenant->get();
@@ -70,7 +76,7 @@ class TeacherAttendanceController extends Controller
 
     public function manual(Request $request, AuditLogger $audit): JsonResponse
     {
-        $d = $request->validate(['teacher_id' => ['required', 'integer'], 'date' => ['required', 'date_format:Y-m-d', 'before_or_equal:today']]);
+        $d = $request->validate(['teacher_id' => ['required', 'integer'], 'date' => $this->pastDateRules()]);
         $t = Teacher::query()->findOrFail($d['teacher_id']);
         $this->svc->manualCheckIn($this->tenant->get(), $t, $d['date'], $request->user());
         $audit->log('teacher.checkin_manual', "Kehadiran guru {$t->name} tanggal {$d['date']} dicatat manual", $this->tenant->get());
@@ -80,7 +86,7 @@ class TeacherAttendanceController extends Controller
 
     public function manualEnter(Request $request, AuditLogger $audit): JsonResponse
     {
-        $d = $request->validate(['schedule_id' => ['required', 'integer'], 'date' => ['required', 'date_format:Y-m-d', 'before_or_equal:today']]);
+        $d = $request->validate(['schedule_id' => ['required', 'integer'], 'date' => $this->pastDateRules()]);
         $s = Schedule::query()->with(['teacher', 'classroom:id,name'])->findOrFail($d['schedule_id']);
         $this->svc->manualEnter($this->tenant->get(), $s, $d['date'], $request->user());
         $audit->log('teacher.enter_manual', "Masuk kelas {$s->classroom?->name} ({$s->teacher?->name}) tanggal {$d['date']} dicatat manual", $this->tenant->get());

@@ -76,7 +76,7 @@ class LibraryProtection
             return 0;
         }
         $used = LibraryAccessLog::query()->where('library_item_id', $item->id)->where('user_id', $u->id)
-            ->where('event', 'download')->where('created_at', '>=', now()->startOfDay())->count();
+            ->where('event', 'download')->where('created_at', '>=', $this->tenant->get()->localNow()->startOfDay()->utc())->count();
 
         return max(0, $item->download_limit - $used);
     }

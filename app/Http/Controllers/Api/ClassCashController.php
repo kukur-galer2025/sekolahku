@@ -62,9 +62,12 @@ class ClassCashController extends Controller
         if (count($ids) !== $members->count()) {
             throw \Illuminate\Validation\ValidationException::withMessages(['student_ids' => 'Ada siswa yang bukan anggota kelas ini.']);
         }
-        if ($d['type'] === 'keluar' && $d['amount'] > $this->balance($c)) {
-            throw \Illuminate\Validation\ValidationException::withMessages(['amount' => 'Saldo kas tidak cukup untuk pengeluaran ini.']);
-        }
+        $assertFunds = function () use ($d, $c) {
+            if ($d['type'] === 'keluar' && $d['amount'] > $this->balance($c)) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['amount' => 'Saldo kas tidak cukup untuk pengeluaran ini.']);
+            }
+        };
+        $assertFunds(); // cek awal sebelum bukti diunggah
 
         $proof = ! empty($d['proof']) ? $upload->store($d['proof'], 'kas/'.$c->id, 2 * 1024 * 1024, 1600)['path'] : null;
         $base = ['classroom_id' => $c->id, 'type' => $d['type'], 'category' => $d['category'], 'amount' => $d['amount'], 'date' => $d['date'],
@@ -77,7 +80,12 @@ class ClassCashController extends Controller
                 'Iuran kas tercatat', 'Rp'.number_format($d['amount'], 0, ',', '.').' · dicatat bendahara '.$me->name, '#/kas'));
             $msg = 'Iuran '.$members->count().' siswa tercatat.';
         } else {
-            ClassCashEntry::create($base);
+            // Kunci baris kelas: dua bendahara/ketukan ganda tidak bisa membelanjakan saldo yang sama dua kali.
+            \Illuminate\Support\Facades\DB::transaction(function () use ($c, $base, $assertFunds) {
+                Classroom::query()->whereKey($c->id)->lockForUpdate()->first();
+                $assertFunds();
+                ClassCashEntry::create($base);
+            });
             $msg = $d['type'] === 'masuk' ? 'Pemasukan tercatat.' : 'Pengeluaran tercatat.';
             // Wali kelas memantau: diberi tahu setiap pengeluaran kas.
             if ($d['type'] === 'keluar' && ($wali = $c->homeroomTeacher?->user)) {

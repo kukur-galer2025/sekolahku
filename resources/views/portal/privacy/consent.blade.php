@@ -20,7 +20,7 @@
   <div class="card" style="max-width:720px">
     <div class="form-grid">
       <div><label for="method">Cara persetujuan</label><select id="method" name="method"><option value="kertas">Formulir kertas bertanda tangan</option><option value="elektronik">Elektronik terverifikasi</option></select></div>
-      <div><label for="consent_date">Tanggal persetujuan</label><input id="consent_date" name="consent_date" type="date" value="{{ now()->toDateString() }}" required></div>
+      <div><label for="consent_date">Tanggal persetujuan</label><input id="consent_date" name="consent_date" type="date" value="{{ app(\App\Tenancy\TenantContext::class)->get()->localNow()->toDateString() }}" required></div>
       <div class="full"><label for="ref">Keterangan bukti</label><input id="ref" name="ref" value="{{ old('ref') }}" placeholder="Formulir PPDB 2026, arsip TU rak B" required></div>
     </div>
     <div class="row" style="margin-top:14px">

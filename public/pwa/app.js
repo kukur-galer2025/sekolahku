@@ -368,7 +368,10 @@ async function logout() {
     const sub = await reg?.pushManager?.getSubscription();
     if (sub) { await api('push/subscriptions', { method: 'DELETE', body: { endpoint: sub.endpoint } }).catch(() => {}); await sub.unsubscribe(); }
   } catch (_) {}
-  try { await api('auth/logout', { method: 'POST' }); } catch (_) {}
+  try { await api('auth/logout', { method: 'POST' }); } catch (e) {
+    // Tanpa internet sesi di server masih hidup; jangan tampilkan seolah sudah keluar (HP bisa dipakai bergantian).
+    if (e.status === 0) { toast('Belum keluar: tidak ada internet. Sambungkan lalu tekan Keluar lagi.', true); return; }
+  }
   S.user = null;
   clearData();
   try { localStorage.removeItem('mp_uid'); } catch (_) {}

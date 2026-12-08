@@ -181,6 +181,59 @@ class ImportTest extends TestCase
         $this->inSchool(fn () => $this->assertFalse(Hash::needsRehash(User::where('username', '10.10.05.19')->value('password'))));
     }
 
+    public function test_nis_atau_nik_yang_sudah_jadi_username_akun_lain_dilewati_bukan_menggagalkan_impor(): void
+    {
+        // NIS 3301010101 = NIK guru yang sudah ada; NIS "Admin" = username admin (beda huruf besar/kecil).
+        $this->upload('students', $this->xlsx(['X - FKK 1' => [[], ['NISN', 'NIS', 'NAMA', 'L/P'],
+            ['', '3301010101', 'Salah Ketik', 'L'], ['', 'Admin', 'Salah Juga', 'P'], ['', '1002', 'Bima Pratama', 'L']]]));
+        $i = $this->lastImport();
+        $this->assertTrue($i->preview['ok']);
+        $this->assertSame(1, $i->preview['stats']['Siswa baru (dibuatkan akun)']);
+        $this->assertStringContainsString('2 siswa dilewati karena NIS-nya sudah dipakai akun lain', implode(' ', $i->preview['warnings']));
+
+        $this->confirm($i)->assertRedirect();
+        $i = $this->lastImport();
+        $this->assertSame('done', $i->status, (string) $i->error);
+        $this->assertSame(1, $i->result['Siswa baru']);
+        $this->assertSame(2, $i->result['Dilewati (NIS dipakai akun lain)']);
+        $this->inSchool(function () {
+            $this->assertTrue(Student::where('nis', '1002')->exists());
+            $this->assertSame('teacher', User::where('username', '3301010101')->first()->role->value, 'akun guru tidak tersentuh');
+        });
+
+        // NIK guru baru = NIS siswa yang sudah ada.
+        $this->upload('teachers', $this->xlsx(['Sheet1' => [['NIK', 'NAMA', 'MATA PELAJARAN'], ['1001', 'Pak Salah', 'IPA'], ['77001', 'Bu Benar', 'IPS']]]));
+        $i = $this->lastImport();
+        $this->assertSame(1, $i->preview['stats']['Guru baru (dibuatkan akun)']);
+        $this->assertStringContainsString('1 guru dilewati karena NIK-nya sudah dipakai akun lain', implode(' ', $i->preview['warnings']));
+        $this->confirm($i);
+        $i = $this->lastImport();
+        $this->assertSame('done', $i->status, (string) $i->error);
+        $this->assertSame(1, $i->result['Dilewati (NIK dipakai akun lain)']);
+        $this->inSchool(fn () => $this->assertSame(['3301010101', '77001'], Teacher::orderBy('nik')->pluck('nik')->all()));
+    }
+
+    public function test_nis_beda_huruf_besar_kecil_dianggap_siswa_yang_sama(): void
+    {
+        $file = fn (string $nis, string $name) => $this->xlsx(['X - FKK 1' => [['NISN', 'NIS', 'NAMA', 'L/P'], ['', $nis, $name, 'L']]]);
+        $this->upload('students', $file('ab12', 'Bima'));
+        $this->confirm($this->lastImport());
+
+        $this->upload('students', $file('AB12', 'Bima Pratama'));
+        $this->assertSame(0, $this->lastImport()->preview['stats']['Siswa baru (dibuatkan akun)']);
+        $this->confirm($this->lastImport());
+        $this->assertSame(1, $this->lastImport()->result['Siswa diperbarui']);
+        $this->inSchool(fn () => $this->assertSame('Bima Pratama', Student::where('nis', 'ab12')->value('name')));
+    }
+
+    public function test_nis_terlalu_panjang_dilaporkan_di_pratinjau(): void
+    {
+        $this->upload('students', $this->xlsx(['X - FKK 1' => [['NISN', 'NIS', 'NAMA', 'L/P'], ['', str_repeat('9', 40), 'Budi', 'L']]]));
+        $i = $this->lastImport();
+        $this->assertFalse($i->preview['ok']);
+        $this->assertStringContainsString('NIS terlalu panjang', implode(' ', $i->preview['errors']));
+    }
+
     // ---------- Jam KBM ----------
 
     public function test_impor_jam_kbm_mengganti_tabel_dan_menolak_jam_bertabrakan(): void

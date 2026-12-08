@@ -77,6 +77,7 @@ class TeacherImport
             break; // satu sheet daftar guru
         }
 
+        array_push($out['errors'], ...$this->tooLong($out['rows'], ['nik' => ['NIK', 32], 'name' => ['Nama', 255], 'subject' => ['Mata pelajaran', 255], 'position' => ['Jabatan', 255]]));
         if (! $out['rows'] && ! $out['errors']) {
             $out['errors'][] = 'Tidak ada data guru terbaca. Gunakan format Database Guru (kolom NIK, NAMA, MATA PELAJARAN, JABATAN, WALI KELAS).';
         }
@@ -136,7 +137,14 @@ class TeacherImport
         }
 
         $r = $this->rows($sheets);
-        $existing = Teacher::query()->pluck('nik')->flip();
+        $existing = Teacher::query()->pluck('nik')->map(fn ($n) => mb_strtolower((string) $n))->flip();
+        $taken = $this->takenUsernames();
+        $clash = collect($r['rows'])->filter(fn ($x) => ! $existing->has(mb_strtolower($x['nik'])) && isset($taken[mb_strtolower($x['nik'])]));
+        if ($clash->isNotEmpty()) {
+            $r['warnings'][] = $clash->count().' guru dilewati karena NIK-nya sudah dipakai akun lain di sekolah ini: '
+                .$clash->take(10)->map(fn ($x) => "{$x['nik']} ({$x['name']})")->implode(', ').($clash->count() > 10 ? ', …' : '').'. Perbaiki NIK di file lalu impor ulang.';
+            $r['rows'] = collect($r['rows'])->reject(fn ($x) => $clash->contains('nik', $x['nik']))->values()->all();
+        }
         $classes = Classroom::query()->pluck('id', 'name')->mapWithKeys(fn ($id, $n) => [$this->classKey($n) => $n]);
 
         $unknownClasses = collect($r['rows'])->pluck('homeroom')->filter()->reject(fn ($k) => $classes->has($this->classKey($k)))->unique()->values();
@@ -150,8 +158,8 @@ class TeacherImport
             'warnings' => $r['warnings'],
             'stats' => [
                 'Total guru terbaca' => count($r['rows']),
-                'Guru baru (dibuatkan akun)' => collect($r['rows'])->reject(fn ($x) => $existing->has($x['nik']))->count(),
-                'Guru lama diperbarui' => collect($r['rows'])->filter(fn ($x) => $existing->has($x['nik']))->count(),
+                'Guru baru (dibuatkan akun)' => collect($r['rows'])->reject(fn ($x) => $existing->has(mb_strtolower($x['nik'])))->count(),
+                'Guru lama diperbarui' => collect($r['rows'])->filter(fn ($x) => $existing->has(mb_strtolower($x['nik'])))->count(),
                 'Wali kelas ditetapkan' => collect($r['rows'])->filter(fn ($x) => $x['homeroom'] && $classes->has($this->classKey($x['homeroom'])))->count(),
             ],
             'columns' => ['NIK', 'Nama', 'Mata pelajaran', 'Jabatan', 'Wali kelas'],
@@ -163,13 +171,19 @@ class TeacherImport
     public function apply(array $sheets, string $mode): array
     {
         $rows = $this->rows($sheets)['rows'];
-        $teachers = Teacher::query()->with('user')->get()->keyBy('nik');
+        $teachers = Teacher::query()->with('user')->get()->keyBy(fn ($t) => mb_strtolower((string) $t->nik));
         $classes = Classroom::query()->get()->keyBy(fn ($c) => $this->classKey($c->name));
-        $created = $updated = $homerooms = 0;
+        $taken = $this->takenUsernames();
+        $created = $updated = $homerooms = $clashes = 0;
         $credentials = [];
 
         foreach ($rows as $x) {
-            $t = $teachers->get($x['nik']);
+            $t = $teachers->get(mb_strtolower($x['nik']));
+            if (! $t && isset($taken[mb_strtolower($x['nik'])])) {
+                $clashes++; // NIK sudah jadi username akun lain (mis. NIS siswa): dilewati
+
+                continue;
+            }
             if ($t) {
                 $t->update(['name' => $x['name'], 'subject' => $x['subject'] ?? $t->subject, 'position' => $x['position'] ?? $t->position]);
                 $t->user?->update(['name' => $x['name']]);
@@ -177,6 +191,7 @@ class TeacherImport
             } else {
                 $pw = $this->randomPassword();
                 $u = User::create(['role' => Role::Teacher, 'username' => $x['nik'], 'name' => $x['name'], 'password' => $this->hashInitial($pw), 'must_change_password' => true]);
+                $taken[mb_strtolower($x['nik'])] = true;
                 $t = Teacher::create(['user_id' => $u->id, 'nik' => $x['nik'], 'name' => $x['name'], 'subject' => $x['subject'], 'position' => $x['position'] ?? 'Guru']);
                 $credentials[] = ['Guru', $x['nik'], $x['name'], '-', $pw];
                 $created++;
@@ -188,6 +203,7 @@ class TeacherImport
             }
         }
 
-        return ['result' => ['Guru baru' => $created, 'Guru diperbarui' => $updated, 'Wali kelas ditetapkan' => $homerooms], 'credentials' => $credentials];
+        return ['result' => ['Guru baru' => $created, 'Guru diperbarui' => $updated, 'Wali kelas ditetapkan' => $homerooms]
+            + ($clashes ? ['Dilewati (NIK dipakai akun lain)' => $clashes] : []), 'credentials' => $credentials];
     }
 }

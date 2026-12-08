@@ -68,12 +68,12 @@ class StudentImport
 
                     continue;
                 }
-                if (isset($seen[$username])) {
+                if (isset($seen[mb_strtolower($username)])) {
                     $out['warnings'][] = "NIS $username muncul lebih dari sekali ($name); hanya baris pertama yang dipakai.";
 
                     continue;
                 }
-                $seen[$username] = true;
+                $seen[mb_strtolower($username)] = true;
                 $hasRows = true;
                 $g = strtoupper(substr($this->str($row, $c['gender'] ?? null), 0, 1));
 
@@ -92,6 +92,7 @@ class StudentImport
         if ($noClass) {
             $out['warnings'][] = "$noClass baris tanpa kelas dilewati. Beri nama sheet sesuai kelas (mis. \"X - FKK 1\") atau tambahkan kolom KELAS.";
         }
+        array_push($out['errors'], ...$this->tooLong($out['rows'], ['nis' => ['NIS', 32], 'nisn' => ['NISN', 32], 'name' => ['Nama', 255], 'class' => ['Nama kelas', 64]]));
         if (! $out['rows']) {
             $out['errors'][] = 'Tidak ada data siswa terbaca. Gunakan format DATABASE_SISWA (kolom NISN, NIS, NAMA, L/P; satu sheet per kelas).';
         }
@@ -103,15 +104,25 @@ class StudentImport
     {
         $r = $this->rows($sheets);
         $rows = collect($r['rows']);
-        $existing = Student::query()->pluck('is_active', 'nis');
+        $existing = Student::query()->pluck('is_active', 'nis')->mapWithKeys(fn ($active, $nis) => [mb_strtolower((string) $nis) => $active]);
         $classes = Classroom::query()->pluck('name')->mapWithKeys(fn ($n) => [$this->classKey($n) => $n]);
         $newClasses = $rows->pluck('class')->unique()->reject(fn ($k) => $classes->has($this->classKey($k)))->values();
 
-        $inFile = $rows->pluck('nis')->flip();
-        $new = $rows->reject(fn ($x) => $existing->has($x['nis']))->count();
+        // NIS baru yang sudah jadi username akun lain (mis. sama dengan NIK guru) tidak bisa dibuatkan akun.
+        $taken = $this->takenUsernames();
+        $clash = $rows->filter(fn ($x) => ! $existing->has(mb_strtolower($x['nis'])) && isset($taken[mb_strtolower($x['nis'])]));
+        if ($clash->isNotEmpty()) {
+            $r['warnings'][] = $clash->count().' siswa dilewati karena NIS-nya sudah dipakai akun lain di sekolah ini: '
+                .$clash->take(10)->map(fn ($x) => "{$x['nis']} ({$x['name']})")->implode(', ').($clash->count() > 10 ? ', …' : '').'. Perbaiki NIS di file lalu impor ulang.';
+            $rows = $rows->reject(fn ($x) => $clash->contains('nis', $x['nis']))->values();
+        }
+
+        $inFile = $rows->map(fn ($x) => mb_strtolower($x['nis']))->flip();
+        $new = $rows->reject(fn ($x) => $existing->has(mb_strtolower($x['nis'])))->count();
         $activeNow = $existing->filter()->count();
         $deactivate = $existing->filter()->keys()->reject(fn ($nis) => $inFile->has($nis))->count();
-        $after = ['add' => $activeNow + $new + $rows->filter(fn ($x) => $existing->has($x['nis']) && ! $existing[$x['nis']])->count(), 'replace' => $rows->count()];
+        $reactivate = $rows->filter(fn ($x) => $existing->has(mb_strtolower($x['nis'])) && ! $existing[mb_strtolower($x['nis'])])->count();
+        $after = ['add' => $activeNow + $new + $reactivate, 'replace' => $rows->count()];
 
         foreach ($after as $m => $n) {
             $quota = $school->effectiveStudentQuota();
@@ -155,18 +166,24 @@ class StudentImport
     {
         $rows = $this->rows($sheets)['rows'];
         $classes = Classroom::query()->get()->keyBy(fn ($c) => $this->classKey($c->name));
-        $students = Student::query()->with('user')->get()->keyBy('nis');
-        $created = $updated = $newClasses = $reactivated = $alumni = 0;
+        $students = Student::query()->with('user')->get()->keyBy(fn ($s) => mb_strtolower((string) $s->nis));
+        $taken = $this->takenUsernames();
+        $created = $updated = $newClasses = $reactivated = $alumni = $clashes = 0;
         $credentials = [];
 
         foreach ($rows as $x) {
+            if (! $students->has(mb_strtolower($x['nis'])) && isset($taken[mb_strtolower($x['nis'])])) {
+                $clashes++; // NIS sudah jadi username akun lain: dilewati (lihat peringatan pratinjau)
+
+                continue;
+            }
             $key = $this->classKey($x['class']);
             if (! $classes->has($key)) {
                 $classes[$key] = Classroom::create(['name' => $x['class']]); // tingkat diisi otomatis sesuai jenjang
                 $newClasses++;
             }
             $classroomId = $classes[$key]->id;
-            $s = $students->get($x['nis']);
+            $s = $students->get(mb_strtolower($x['nis']));
 
             // Siswa yang sudah lulus/diarsipkan tidak dihidupkan lagi oleh impor ulang file lama.
             if ($s && in_array($s->status, ['lulus', 'arsip'], true)) {
@@ -187,6 +204,7 @@ class StudentImport
             // Selalu acak: tanggal lahir mudah ditebak teman sekelas.
             $pw = $this->randomPassword();
             $u = User::create(['role' => Role::Student, 'username' => $x['nis'], 'name' => $x['name'], 'password' => $this->hashInitial($pw), 'must_change_password' => true]);
+            $taken[mb_strtolower($x['nis'])] = true;
             Student::create(['user_id' => $u->id, 'nis' => $x['nis'], 'nisn' => $x['nisn'], 'name' => $x['name'], 'gender' => $x['gender'], 'classroom_id' => $classroomId, 'birth_date' => $x['birth_date']]);
             $credentials[] = ['Siswa', $x['nis'], $x['name'], $x['class'], $pw];
             $created++;
@@ -206,6 +224,7 @@ class StudentImport
         return ['result' => array_filter([
             'Siswa baru' => $created, 'Siswa diperbarui' => $updated, 'Diaktifkan kembali' => $reactivated,
             'Dinonaktifkan' => $deactivated, 'Kelas baru' => $newClasses, 'Alumni dilewati' => $alumni,
+            'Dilewati (NIS dipakai akun lain)' => $clashes,
         ], fn ($v, $k) => $v > 0 || in_array($k, ['Siswa baru', 'Siswa diperbarui'], true), ARRAY_FILTER_USE_BOTH), 'credentials' => $credentials];
     }
 }

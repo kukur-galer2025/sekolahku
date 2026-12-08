@@ -34,16 +34,20 @@ class TeacherController extends Controller
     /** Membuat guru beserta akunnya. Password awal dikembalikan SEKALI untuk dibagikan admin. */
     public function store(Request $request, TenantContext $tenant): JsonResponse
     {
+        // Dirapikan sebelum validasi, supaya "33 01" tidak lolos cek unik lalu bentrok saat disimpan.
+        $request->merge(['nik' => preg_replace('/\s+/', '', (string) $request->input('nik'))]);
         $data = $request->validate([
-            'nik' => ['required', 'string', 'max:32', Rule::unique('teachers')->where('school_id', $tenant->id())],
+            // NIK sekaligus username login: tidak boleh sama dengan akun lain (admin/guru/siswa).
+            'nik' => ['required', 'string', 'max:32', Rule::unique('teachers')->where('school_id', $tenant->id()),
+                Rule::unique('users', 'username')->where('school_id', $tenant->id())],
             'name' => ['required', 'string', 'max:255'],
             'subject' => ['nullable', 'string', 'max:255'],
             'position' => ['nullable', 'string', 'max:255'],
             'email' => ['nullable', 'email'],
             'phone' => ['nullable', 'string', 'max:20'],
-        ]);
+        ], ['nik.unique' => 'NIK ini sudah dipakai akun lain di sekolah ini.']);
 
-        $nik = preg_replace('/\s+/', '', $data['nik']);
+        $nik = $data['nik'];
         $initial = Str::password(10, symbols: false);
 
         $teacher = DB::transaction(function () use ($data, $nik, $initial) {

@@ -196,10 +196,26 @@ class BillingService
             return [403, 'rejected'];
         }
 
-        $invoice = self::invoices()->where('gateway', $gatewayName)->where('gateway_ref', $r['ref'])->first();
+        $invoice = $this->invoiceForRef($gatewayName, (string) $r['ref']);
         $key = $gatewayName.':'.$r['ref'].':'.$r['status'].':'.($r['payment_ref'] ?? '-');
 
         return $this->apply($invoice, $r, $gatewayName, $key, $payload, $request->ip());
+    }
+
+    /**
+     * Tagihan untuk order_id / external_id gateway: "<nomor tagihan, / jadi ->-<percobaan>".
+     * Setiap "Bayar" ulang membuat percobaan baru, tetapi tautan percobaan lama masih bisa dibayar di gateway
+     * (Midtrans ±24 jam, Xendit 7 hari) — pembayaran lewat tautan lama tetap harus melunasi tagihannya.
+     */
+    private function invoiceForRef(string $gateway, string $ref): ?Invoice
+    {
+        $current = self::invoices()->where('gateway', $gateway)->where('gateway_ref', $ref)->first();
+        if ($current || ! preg_match('/^(.+)-(\d{1,4})$/', $ref, $m)) {
+            return $current;
+        }
+        $inv = self::invoices()->where('gateway', $gateway)->whereRaw("REPLACE(number, '/', '-') = ?", [$m[1]])->first();
+
+        return $inv && (int) $m[2] >= 1 && (int) $m[2] <= (int) $inv->checkout_attempts ? $inv : null;
     }
 
     /** Tombol "Cek status pembayaran" (jika webhook terlambat). */
@@ -279,7 +295,7 @@ class BillingService
             // Sudah ada DP/cicilan → sisa dicatat sebagai pelunasan agar riwayat pembayaran lengkap.
             $rest = (int) $inv->total - (int) $inv->paid_amount;
             if ($rest > 0 && (int) $inv->paid_amount > 0) {
-                InvoicePayment::create(['invoice_id' => $inv->id, 'kind' => 'pelunasan', 'amount' => $rest, 'paid_on' => now()->toDateString(),
+                InvoicePayment::create(['invoice_id' => $inv->id, 'kind' => 'pelunasan', 'amount' => $rest, 'paid_on' => $school->localNow()->toDateString(),
                     'method' => str_contains($method, ':') ? 'gateway' : (array_key_exists($method, InvoicePayment::METHODS) ? $method : 'lainnya'),
                     'ref' => $ref ? mb_substr($ref, 0, 120) : null]);
             }

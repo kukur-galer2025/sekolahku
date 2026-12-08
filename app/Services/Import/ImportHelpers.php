@@ -2,6 +2,7 @@
 
 namespace App\Services\Import;
 
+use App\Models\User;
 use Carbon\CarbonImmutable;
 use DateInterval;
 use DateTimeInterface;
@@ -31,6 +32,39 @@ trait ImportHelpers
         }
 
         return null;
+    }
+
+    /**
+     * Username (huruf kecil) yang sudah dipakai akun di sekolah ini. NIS/NIK BARU yang sama dengan salah satunya
+     * akan bentrok dengan indeks unik users (school_id, username) → baris itu dilewati, bukan menggagalkan impor.
+     *
+     * @return array<string,true>
+     */
+    protected function takenUsernames(): array
+    {
+        return User::query()->pluck('username')->mapWithKeys(fn ($u) => [mb_strtolower((string) $u) => true])->all();
+    }
+
+    /**
+     * Teks yang melebihi panjang kolom database dilaporkan di pratinjau (MySQL menolaknya saat disimpan).
+     *
+     * @param  array<string,array{0:string,1:int}>  $limits  kunci baris => [nama kolom, panjang maksimum]
+     * @return list<string>
+     */
+    protected function tooLong(array $rows, array $limits): array
+    {
+        $errors = [];
+        foreach ($limits as $key => [$label, $max]) {
+            foreach ($rows as $row) {
+                if (mb_strlen((string) ($row[$key] ?? '')) > $max) {
+                    $errors[] = "$label terlalu panjang (maks. $max karakter): \"".mb_substr((string) $row[$key], 0, 40).'…".';
+
+                    break;
+                }
+            }
+        }
+
+        return $errors;
     }
 
     protected function str(array $row, ?int $col): string

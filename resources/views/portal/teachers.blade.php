@@ -26,7 +26,7 @@
               <details><summary class="linkbtn">Mutasi / pensiun</summary>
                 <form method="post" action="{{ route('portal.teachers.exit', $t) }}" style="display:grid;gap:6px;margin-top:6px;min-width:220px">@csrf
                   <select name="type" aria-label="Jenis">@foreach (\App\Services\Lifecycle\Exits::TEACHER_TYPES as $v => $l)<option value="{{ $v }}">{{ $l }}</option>@endforeach</select>
-                  <input type="date" name="date" value="{{ now()->toDateString() }}" required aria-label="Tanggal">
+                  <input type="date" name="date" value="{{ app(\App\Tenancy\TenantContext::class)->get()->localNow()->toDateString() }}" required aria-label="Tanggal">
                   <input name="reason" maxlength="255" placeholder="Keterangan" aria-label="Keterangan">
                   <button class="btn o nf" type="submit" data-confirm="Nonaktifkan akun guru ini? Kelas perwaliannya dikosongkan.">Simpan</button>
                 </form></details>

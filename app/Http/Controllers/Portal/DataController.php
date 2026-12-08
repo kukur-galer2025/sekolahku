@@ -125,8 +125,8 @@ class DataController extends Controller
     /** Hapus kelas yang belum dipakai (tanpa siswa dan tanpa jadwal). */
     public function destroyClassroom(Classroom $classroom, \App\Services\Platform\AuditLogger $audit, \App\Tenancy\TenantContext $tenant): \Illuminate\Http\RedirectResponse
     {
-        if ($classroom->students()->exists() || $classroom->schedules()->exists()) {
-            return back()->withErrors(['kelas' => "Kelas {$classroom->name} masih punya siswa atau jadwal, jadi tidak bisa dihapus."]);
+        if ($used = $classroom->deletionBlockers()) {
+            return back()->withErrors(['kelas' => "Kelas {$classroom->name} masih punya data (".implode(', ', $used).'), jadi tidak bisa dihapus.']);
         }
         $name = $classroom->name;
         $classroom->delete();

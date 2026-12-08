@@ -89,7 +89,13 @@ class CbtStudentController extends Controller
             return response()->json(['message' => 'Token salah. Tanyakan ulang ke pengawas di kelasmu.', 'left' => max(0, 5 - RateLimiter::attempts($key))], 422);
         }
         RateLimiter::clear($key);
-        $a = $this->cbt->start($exam, $s, $class, $request->ip());
+        try {
+            $a = $this->cbt->start($exam, $s, $class, $request->ip());
+        } catch (\Illuminate\Database\UniqueConstraintViolationException) {
+            $a = CbtAttempt::query()->where('cbt_exam_id', $exam->id)->where('student_id', $s->id)->firstOrFail();
+
+            return response()->json(['attempt_id' => $a->id, 'resumed' => true]);
+        }
         $this->cbt->log($exam, 'mulai', null, $s->id, $request->user());
 
         return response()->json(['attempt_id' => $a->id, 'resumed' => false], 201);

@@ -203,7 +203,7 @@ class SchoolBackup
             }
         }
 
-        // Foreign key dimatikan di luar transaksi (SQLite mengabaikan PRAGMA di dalam transaksi).
+        // Foreign key dimatikan (per koneksi) selama pemulihan, agar urutan hapus/isi ulang tabel tidak terhalang relasi.
         Schema::disableForeignKeyConstraints();
         try {
             DB::transaction(function () use ($school, $data, $manifest) {

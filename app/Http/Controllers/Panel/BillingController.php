@@ -41,8 +41,8 @@ class BillingController extends Controller
 
         $paid = BillingService::invoices()->where('status', 'paid');
         $summary = [
-            'month' => (clone $paid)->where('paid_at', '>=', now()->startOfMonth())->sum('total'),
-            'year' => (clone $paid)->where('paid_at', '>=', now()->startOfYear())->sum('total'),
+            'month' => (clone $paid)->where('paid_at', '>=', now(config('tenancy.default_timezone'))->startOfMonth()->utc())->sum('total'),
+            'year' => (clone $paid)->where('paid_at', '>=', now(config('tenancy.default_timezone'))->startOfYear()->utc())->sum('total'),
             'unpaid' => (int) BillingService::invoices()->where('status', 'unpaid')->sum(DB::raw('total - paid_amount')),
             'partial_n' => BillingService::invoices()->where('status', 'unpaid')->where('paid_amount', '>', 0)->count(),
             'unpaid_n' => BillingService::invoices()->where('status', 'unpaid')->count(),
@@ -85,7 +85,7 @@ class BillingController extends Controller
         $d = $request->validate([
             'kind' => ['nullable', 'in:dp,tambahan'],
             'amount' => ['required', 'integer', 'min:1', 'max:1000000000'],
-            'paid_on' => ['required', 'date', 'before_or_equal:today'],
+            'paid_on' => ['required', 'date', 'before_or_equal:'.now(config('tenancy.default_timezone'))->toDateString()],
             'method' => ['required', 'in:transfer_manual,tunai,lainnya'],
             'ref' => ['nullable', 'string', 'max:120'],
             'note' => ['nullable', 'string', 'max:200'],

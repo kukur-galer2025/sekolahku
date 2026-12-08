@@ -52,11 +52,13 @@ class PayrollController extends Controller
             'source' => ['required', 'string'],
         ], [], ['month' => 'bulan', 'year' => 'tahun', 'pay_date' => 'tanggal pembayaran', 'work_days' => 'hari kerja']);
 
+        $duplicate = fn () => back()->withInput()->withErrors(['month' => 'Periode '.PayrollRun::MONTHS[$d['month']].' '.$d['year'].' sudah ada.']);
         if (PayrollRun::where('year', $d['year'])->where('month', $d['month'])->exists()) {
-            return back()->withInput()->withErrors(['month' => 'Periode '.PayrollRun::MONTHS[$d['month']].' '.$d['year'].' sudah ada.']);
+            return $duplicate();
         }
 
-        $run = DB::transaction(function () use ($d, $request) {
+        try {
+            $run = DB::transaction(function () use ($d, $request) {
             $run = PayrollRun::create(['year' => $d['year'], 'month' => $d['month'], 'pay_date' => $d['pay_date'] ?? null,
                 'work_days' => $d['work_days'], 'created_by' => $request->user()->id]);
 
@@ -77,6 +79,9 @@ class PayrollController extends Controller
 
             return $run;
         });
+        } catch (\Illuminate\Database\UniqueConstraintViolationException) {
+            return $duplicate(); // dibuat bersamaan oleh klik/tab lain
+        }
 
         $this->audit->log('payroll.run_created', 'Periode gaji '.$run->label().' dibuat ('.$run->items()->count().' karyawan)', null, $request->user());
 

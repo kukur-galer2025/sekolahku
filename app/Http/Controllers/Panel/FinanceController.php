@@ -109,7 +109,7 @@ class FinanceController extends Controller
 
     public function storeEntry(Request $request, ?CashEntry $entry = null): RedirectResponse
     {
-        $request->merge(['amount' => (int) preg_replace('/\D/', '', explode(',', (string) $request->input('amount'))[0])]);
+        $request->merge(['amount' => (int) preg_replace('/\D/', '', explode(',', is_scalar($request->input('amount')) ? (string) $request->input('amount') : '')[0])]);
         $d = $request->validate([
             'entry_date' => ['required', 'date', 'before_or_equal:'.now(self::TZ)->addDay()->toDateString()],
             'direction' => ['required', 'in:in,out'],
@@ -272,9 +272,16 @@ class FinanceController extends Controller
         abort_unless($mutation->status === 'pending', 422, 'Mutasi ini sudah diproses.');
         $cats = $mutation->direction === 'in' ? CashEntry::IN : CashEntry::OUT;
         $d = $request->validate(['category' => ['required', Rule::in(array_keys($cats))], 'description' => ['nullable', 'string', 'max:200']], [], ['category' => 'kategori']);
-        $e = CashEntry::create(['entry_date' => $mutation->trx_date, 'direction' => $mutation->direction, 'category' => $d['category'], 'amount' => $mutation->amount,
-            'description' => mb_substr(($d['description'] ?? null) ?: $mutation->description, 0, 200), 'method' => 'transfer', 'ref' => 'Mutasi bank', 'created_by' => $request->user()->id]);
-        $mutation->update(['status' => 'recorded', 'cash_entry_id' => $e->id, 'handled_by' => $request->user()->id, 'handled_at' => now()]);
+        // Kunci baris mutasi: klik ganda tidak boleh mencatat dua entri kas dari satu mutasi.
+        $e = \Illuminate\Support\Facades\DB::transaction(function () use ($mutation, $d, $request) {
+            $m = BankMutation::query()->lockForUpdate()->find($mutation->id);
+            abort_unless($m && $m->status === 'pending', 422, 'Mutasi ini sudah diproses.');
+            $e = CashEntry::create(['entry_date' => $m->trx_date, 'direction' => $m->direction, 'category' => $d['category'], 'amount' => $m->amount,
+                'description' => mb_substr(($d['description'] ?? null) ?: $m->description, 0, 200), 'method' => 'transfer', 'ref' => 'Mutasi bank', 'created_by' => $request->user()->id]);
+            $m->update(['status' => 'recorded', 'cash_entry_id' => $e->id, 'handled_by' => $request->user()->id, 'handled_at' => now()]);
+
+            return $e;
+        });
 
         return back()->with('ok', "Dicatat di buku kas: {$e->code} · ".CashEntry::categoryLabel($e->direction, $e->category).'.');
     }
@@ -295,6 +302,16 @@ class FinanceController extends Controller
     // ── bantuan ──
 
     private function applyMatch(BankMutation $m, int $invoiceId, Request $request): string
+    {
+        // Kunci baris mutasi sampai pembayaran tercatat: klik ganda / dua tab tidak boleh mencatat satu kredit dua kali.
+        return \Illuminate\Support\Facades\DB::transaction(function () use ($m, $invoiceId, $request) {
+            $m = BankMutation::query()->lockForUpdate()->find($m->id) ?? $m;
+
+            return $this->matchLocked($m, $invoiceId, $request);
+        });
+    }
+
+    private function matchLocked(BankMutation $m, int $invoiceId, Request $request): string
     {
         if ($m->status !== 'pending' || $m->direction !== 'in') {
             throw ValidationException::withMessages(['invoice_id' => 'Hanya kredit yang belum diproses yang bisa dicocokkan.']);

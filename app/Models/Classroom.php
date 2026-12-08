@@ -36,6 +36,23 @@ class Classroom extends Model
         });
     }
 
+    /**
+     * Data yang akan ikut terhapus (atau kehilangan kelasnya) bila kelas ini dihapus.
+     * Kosong = kelas aman dihapus. Dipakai portal admin dan API.
+     *
+     * @return list<string>
+     */
+    public function deletionBlockers(): array
+    {
+        $related = [
+            'siswa' => Student::class, 'jadwal' => Schedule::class, 'presensi' => Attendance::class, 'jurnal' => Journal::class,
+            'tugas' => Assignment::class, 'daftar nilai' => GradeBook::class, 'leger' => LegerEntry::class, 'kas kelas' => ClassCashEntry::class,
+            'jurnal kelas' => ClassNote::class, 'MP-Library' => LibraryItem::class, 'ujian CBT' => CbtExamClass::class,
+        ];
+
+        return array_keys(array_filter($related, fn (string $model) => $model::query()->where('classroom_id', $this->id)->exists()));
+    }
+
     public function students(): HasMany
     {
         return $this->hasMany(Student::class);

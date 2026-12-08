@@ -17,7 +17,8 @@ class AuditLogger
             'actor_id' => $actor?->id,
             'actor_name' => $actorName ?? ($actor ? $actor->name.($actor->school_id === null ? ' (Parama Tech)' : '') : 'Sistem'),
             'action' => $action,
-            'description' => $description,
+            // Kolom 255 karakter (MySQL menolak yang lebih panjang), mis. daftar nama kelas yang dibuat sekaligus.
+            'description' => \Illuminate\Support\Str::limit($description, 252),
             'ip' => request()?->ip(),
             'meta' => $meta ?: null,
         ]);

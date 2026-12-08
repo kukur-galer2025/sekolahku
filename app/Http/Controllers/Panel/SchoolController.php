@@ -67,7 +67,7 @@ class SchoolController extends Controller
             'status' => ['required', Rule::in(['trial', 'active'])],
             'plan' => ['nullable', Rule::in(\App\Support\Plan::keys())],
             'student_quota' => ['required', 'integer', 'min:1', 'max:100000'],
-            'active_until' => ['nullable', 'date', 'after:today', 'required_if:status,active'],
+            'active_until' => ['nullable', 'date', 'after:'.now(config('tenancy.default_timezone'))->toDateString(), 'required_if:status,active'],
             'admin_name' => ['required', 'string', 'max:120'],
             'admin_email' => ['required', 'email', 'max:255'],
             'contact_phone' => ['nullable', 'regex:/^\+?[0-9\s-]{8,16}$/'],
@@ -144,6 +144,14 @@ class SchoolController extends Controller
         }
         if (empty($d['plan'])) {
             unset($d['plan']);
+        }
+
+        // Status "aktif" tidak boleh disimpan dengan tanggal yang BARU diisi tetapi sudah lewat.
+        $until = $d['active_until'] ?? null;
+        if (($d['status'] ?? null) === 'active' && $until
+            && ($date = \Illuminate\Support\Carbon::parse($until)->toDateString()) !== $school->active_until?->toDateString()
+            && $date < now(config('tenancy.default_timezone'))->toDateString()) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['active_until' => 'Tanggal aktif sampai sudah lewat.']);
         }
 
         $before = $school->only(['name', 'level', 'plan', 'student_quota', 'status', 'trial_ends_at', 'active_until', 'timezone']);
@@ -247,7 +255,7 @@ class SchoolController extends Controller
     private function logQuery(Request $request)
     {
         return AuditLog::query()->withoutGlobalScope(SchoolScope::class)->with('school:id,name,subdomain')
-            ->when($request->query('action'), fn ($q, $a) => $q->where('action', 'like', $a.'%'))
+            ->when(is_string($request->query('action')) ? $request->query('action') : null, fn ($q, $a) => $q->where('action', 'like', $a.'%'))
             ->when(\App\Models\AuditLog::CATEGORIES[(string) $request->query('kategori')] ?? null, fn ($q, $c) => $q->where(function ($w) use ($c) {
                 foreach ($c[2] as $prefix) {
                     $w->orWhere('action', 'like', $prefix.'%');
