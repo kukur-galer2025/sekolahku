@@ -21,7 +21,7 @@ return [
         'pro' => [
             'label' => 'Pro',
             'price' => is_numeric(env('PLAN_PRO_PRICE')) ? (int) env('PLAN_PRO_PRICE') : null,
-            'summary' => 'Starter + jurnal, penugasan, agenda, wali kelas, piket, impor PDF aSc.',
+            'summary' => 'Starter + jurnal, penugasan, agenda, wali kelas, piket, ekstrakurikuler, impor PDF aSc.',
         ],
         'all_service' => [
             'label' => 'All Service',
@@ -50,6 +50,7 @@ return [
         'denah_editor' => ['all_service'],       // mengubah denah interaktif; melihat denah terbuka untuk semua paket
         'nilai' => ['starter', 'pro', 'all_service'], // Daftar Nilai Sumatif (baru, terbuka sampai diatur di panel)
         'kas' => ['pro', 'all_service'],          // Kas Kelas (bendahara kelas)
+        'ekskul' => ['pro', 'all_service'],       // Ekstrakurikuler: master, pembina, anggota, jurnal, presensi QR, rekap, evaluasi (8 Des 2026)
     ],
     // Pembagian di atas adalah BAWAAN. Super-admin dapat mengubahnya di Panel → Paket & harga → "Menu & fitur per paket"
     // (tersimpan di tabel plan_features dan berlaku langsung tanpa deploy).
@@ -89,10 +90,10 @@ return [
             ['label' => 'Struktur kelas', 'desc' => 'Pengurus inti & seksi-seksi kelas', 'roles' => 'siswa', 'lock' => 'struktur'],
             ['label' => 'Jurnal kelas', 'desc' => 'Catatan harian oleh pengurus kelas', 'roles' => 'siswa', 'lock' => 'jkelas'],
             ['label' => 'Jadwal piket', 'desc' => 'Jadwal piket kelas', 'roles' => 'siswa', 'lock' => 'piket'],
+            ['label' => 'Ekstrakurikuler', 'desc' => 'Pembina & pengurus, jurnal kegiatan, presensi QR per pertemuan, rekap & evaluasi, predikat ke leger', 'roles' => 'admin, guru, siswa', 'lock' => 'ekskul'],
             ['label' => 'Kas kelas', 'desc' => 'Bendahara mencatat iuran & pengeluaran; siswa melihat; wali kelas memantau', 'roles' => 'guru, siswa', 'lock' => 'kas'],
         ],
         'Program sekolah' => [
-            ['label' => 'Ekstrakurikuler', 'desc' => 'Pramuka, PMR, Basket, Badminton, Volleyball: informasi & dokumentasi oleh guru pembina', 'roles' => 'admin, guru, siswa', 'lock' => 'pembiasaan'],
             ['label' => 'Penyusun denah (editor)', 'desc' => 'Koordinator sarpras menyusun & mengubah denah', 'roles' => 'admin, guru', 'lock' => 'denah_editor'],
         ],
     ],
@@ -112,6 +113,7 @@ return [
         'api/library' => 'library', 'api/library/*' => 'library', 'api/library-audit' => 'library', 'api/library-audit/*' => 'library',
         'api/grade-books' => 'nilai', 'api/grade-books/*' => 'nilai',
         'api/class-cash' => 'kas', 'api/class-cash/*' => 'kas',
+        'api/ekskul' => 'ekskul', 'api/ekskul/*' => 'ekskul', 'api/ekskul-mine' => 'ekskul', 'api/ekskul-scan' => 'ekskul', 'api/ekskul-overview' => 'ekskul', 'api/ekskul-import' => 'ekskul', 'api/ekskul-catalog' => 'ekskul', 'api/ekskul-journals' => 'ekskul', 'api/ekskul-journals/*' => 'ekskul', 'ekskul/*' => 'ekskul',
     ],
 
     // Batas kuantitas per paket (null = tanpa batas). Sumber: spreadsheet, tab "Batas Kuantitas".

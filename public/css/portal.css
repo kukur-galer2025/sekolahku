@@ -7,6 +7,17 @@
 @font-face{font-family:Montserrat;font-style:normal;font-weight:600;font-display:swap;src:url(../fonts/montserrat-latin-600.woff) format('woff')}
 @font-face{font-family:Montserrat;font-style:normal;font-weight:700;font-display:swap;src:url(../fonts/montserrat-latin-700.woff) format('woff')}
 @font-face{font-family:Montserrat;font-style:normal;font-weight:800;font-display:swap;src:url(../fonts/montserrat-latin-800.woff) format('woff')}
+/* Poppins (OFL) — font tema Biru Modern. */
+@font-face{font-family:Poppins;font-style:normal;font-weight:400;font-display:swap;src:url(../fonts/poppins-latin-400.woff) format('woff')}
+@font-face{font-family:Poppins;font-style:normal;font-weight:500;font-display:swap;src:url(../fonts/poppins-latin-500.woff) format('woff')}
+@font-face{font-family:Poppins;font-style:normal;font-weight:600;font-display:swap;src:url(../fonts/poppins-latin-600.woff) format('woff')}
+@font-face{font-family:Poppins;font-style:normal;font-weight:700;font-display:swap;src:url(../fonts/poppins-latin-700.woff) format('woff')}
+/* Plus Jakarta Sans (Tokotype, OFL) — font tema Minimalis. */
+@font-face{font-family:'Plus Jakarta Sans';font-style:normal;font-weight:400;font-display:swap;src:url(../fonts/plus-jakarta-sans-latin-400.woff2) format('woff2')}
+@font-face{font-family:'Plus Jakarta Sans';font-style:normal;font-weight:500;font-display:swap;src:url(../fonts/plus-jakarta-sans-latin-500.woff2) format('woff2')}
+@font-face{font-family:'Plus Jakarta Sans';font-style:normal;font-weight:600;font-display:swap;src:url(../fonts/plus-jakarta-sans-latin-600.woff2) format('woff2')}
+@font-face{font-family:'Plus Jakarta Sans';font-style:normal;font-weight:700;font-display:swap;src:url(../fonts/plus-jakarta-sans-latin-700.woff2) format('woff2')}
+@font-face{font-family:'Plus Jakarta Sans';font-style:normal;font-weight:800;font-display:swap;src:url(../fonts/plus-jakarta-sans-latin-800.woff2) format('woff2')}
 
 /* Tema Tabler (https://tabler.io, MIT): kanvas abu-biru terang, kartu putih datar, sidebar gelap, biru Tabler #066FD1.
    Aksen per portal lewat <html data-portal="panel|admin|guru|siswa">: panel & admin = biru, guru = hijau teal, siswa = kuning.
@@ -16,15 +27,15 @@
   --pr:#066FD1;--pr2:#066FD1;--on:#FFFFFF;--ring:color-mix(in srgb,var(--pr) 25%,transparent);
   --sb:#182433;--sbt:#FFFFFFD9;--sbm:#FFFFFF80;--sbh:#FFFFFF0F;--sba:#FFFFFF14;--sbat:#FFFFFF;--sbb:#FFFFFF14;
   --shadow:0 1px 2px #1824330A,0 0 0 1px #18243305;--hf:Inter,system-ui,sans-serif;color-scheme:light}
-@media(prefers-color-scheme:dark){:root:not([data-theme="light"]):not([data-theme="vista"]){--bg:#151F2C;--cd:#182433;--tx:#DCE1E7;--mu:#8A9BB2;--bd:#25384F;--b1:#4299E1;--b2:#4299E1;--b3:#2B5B8F;--sf:#1D2B3D;--ok:#42C35A;--wr:#F5B02E;--er:#F06565;--pr:#1B7FDC;--pr2:#1B7FDC;--sb:#111A26;--shadow:none;color-scheme:dark}}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]):not([data-theme="vista"]):not([data-theme="minimal"]):not([data-theme="saas"]){--bg:#151F2C;--cd:#182433;--tx:#DCE1E7;--mu:#8A9BB2;--bd:#25384F;--b1:#4299E1;--b2:#4299E1;--b3:#2B5B8F;--sf:#1D2B3D;--ok:#42C35A;--wr:#F5B02E;--er:#F06565;--pr:#1B7FDC;--pr2:#1B7FDC;--sb:#111A26;--shadow:none;color-scheme:dark}}
 :root[data-theme="dark"]{--bg:#151F2C;--cd:#182433;--tx:#DCE1E7;--mu:#8A9BB2;--bd:#25384F;--b1:#4299E1;--b2:#4299E1;--b3:#2B5B8F;--sf:#1D2B3D;--ok:#42C35A;--wr:#F5B02E;--er:#F06565;--pr:#1B7FDC;--pr2:#1B7FDC;--sb:#111A26;--shadow:none;color-scheme:dark}
 
 /* — aksen per portal — */
 :root[data-portal="guru"]{--b1:#0B8A6F;--b2:#0CA678;--b3:#8EDBC4;--pr:#0CA678;--pr2:#0CA678}
 :root[data-portal="siswa"]{--b1:#B87500;--b2:#F59F00;--b3:#F8CF7A;--pr:#F59F00;--pr2:#F59F00;--on:#182433}
 @media(prefers-color-scheme:dark){
-  :root[data-portal="guru"]:not([data-theme="light"]):not([data-theme="vista"]){--b1:#3BD3A6;--pr:#0CA678;--pr2:#0CA678}
-  :root[data-portal="siswa"]:not([data-theme="light"]):not([data-theme="vista"]){--b1:#F8C14A}
+  :root[data-portal="guru"]:not([data-theme="light"]):not([data-theme="vista"]):not([data-theme="minimal"]):not([data-theme="saas"]){--b1:#3BD3A6;--pr:#0CA678;--pr2:#0CA678}
+  :root[data-portal="siswa"]:not([data-theme="light"]):not([data-theme="vista"]):not([data-theme="minimal"]):not([data-theme="saas"]){--b1:#F8C14A}
 }
 :root[data-portal="guru"][data-theme="dark"]{--b1:#3BD3A6;--pr:#0CA678;--pr2:#0CA678}
 :root[data-portal="siswa"][data-theme="dark"]{--b1:#F8C14A}
@@ -561,7 +572,7 @@ details.logbox[open] .lb-hide{display:inline}
 .pg th.stk{background:#eef3fa}
 :root[data-theme="vista"] .pg td.stk{background:#f6faff}:root[data-theme="vista"] .pg th.stk,:root[data-theme="vista"] .pg th{background:#e6f1fb}
 :root[data-theme="dark"] .pg td.stk{background:#18202e}:root[data-theme="dark"] .pg th{background:#111827}
-@media(prefers-color-scheme:dark){:root:not([data-theme="vista"]):not([data-theme="light"]) .pg td.stk{background:#18202e}:root:not([data-theme="vista"]):not([data-theme="light"]) .pg th{background:#111827}}
+@media(prefers-color-scheme:dark){:root:not([data-theme="vista"]):not([data-theme="light"]):not([data-theme="minimal"]):not([data-theme="saas"]) .pg td.stk{background:#18202e}:root:not([data-theme="vista"]):not([data-theme="light"]):not([data-theme="minimal"]):not([data-theme="saas"]) .pg th{background:#111827}}
 /* ── Panel: keuangan ── */
 .fin-chart{display:grid;grid-template-columns:repeat(12,1fr);gap:6px;align-items:end;height:200px;margin-top:12px;padding-top:6px;border-bottom:1px solid var(--bd,#e3e9f3)}
 .fin-col{display:flex;flex-direction:column;align-items:center;height:100%;min-width:0}
@@ -670,6 +681,118 @@ img.pa,img.av,img.coord-ph{object-fit:cover;padding:0;background:#e9eef5}
 .pn{display:inline-flex;align-items:center;gap:9px;vertical-align:middle;min-width:0}
 .pn>span:last-child{min-width:0}
 
+/* ══════════════ Tema "Minimalis" (bawaan sejak Des 2026) ══════════════
+   Putih bersih, sidebar terang, kartu bersudut 16px tanpa bayangan tebal, label pil, font Plus Jakarta Sans.
+   Aksen per portal: admin/panel biru, guru hijau, siswa oranye. --tint = latar lembut warna aksen (menu aktif, avatar, chip).
+   Aktif bila <html data-theme="minimal">. */
+:root[data-theme="minimal"]{
+  --bg:#F6F7F9;--cd:#FFFFFF;--tx:#0F172A;--mu:#64748B;--bd:#E8EBF0;--sf:#F1F3F6;--ln:#EDF0F3;
+  --b1:#2563EB;--b2:#2563EB;--b3:#BFD3FB;--pr:#2563EB;--pr2:#2563EB;--on:#FFFFFF;--tint:#EEF3FE;
+  --ok:#047857;--wr:#B45309;--er:#B91C1C;--or:#F59E0B;
+  --sb:#FFFFFF;--sbt:#475569;--sbm:#94A3B8;--sbh:#F1F3F6;--sba:var(--tint);--sbat:var(--b1);--sbb:#EDF0F3;
+  --shadow:none;--hf:"Plus Jakarta Sans",Inter,system-ui,sans-serif;color-scheme:light}
+:root[data-theme="minimal"][data-portal="guru"]{--b1:#047857;--b2:#059669;--b3:#A7E3C8;--pr:#047857;--pr2:#047857;--tint:#E8F6EF}
+:root[data-theme="minimal"][data-portal="siswa"]{--b1:#B45309;--b2:#D97706;--b3:#F6CF99;--pr:#B45309;--pr2:#B45309;--on:#FFFFFF;--tint:#FDF3E4}
+:root:is([data-theme="minimal"],[data-theme="saas"]) body{font-family:"Plus Jakarta Sans",Inter,system-ui,sans-serif;background:var(--bg);line-height:1.5}
+:root:is([data-theme="minimal"],[data-theme="saas"]) :is(h1,h2,h3,.big,.portal-heading b,.school-name){font-family:var(--hf);font-weight:700;letter-spacing:-.02em}
+:root:is([data-theme="minimal"],[data-theme="saas"]) h2{font-size:clamp(20px,3.2vw,26px);line-height:1.2}
+:root:is([data-theme="minimal"],[data-theme="saas"]) .big{letter-spacing:-.03em}
+:root:is([data-theme="minimal"],[data-theme="saas"]) .sub{font-size:14px}
+/* sidebar terang */
+:root:is([data-theme="minimal"],[data-theme="saas"]) .side{background:#fff;border-right:1px solid var(--ln);padding:18px 14px}
+:root:is([data-theme="minimal"],[data-theme="saas"]) .side .brand-copy strong{color:var(--tx)}
+:root:is([data-theme="minimal"],[data-theme="saas"]) .side .brand-copy small,:root:is([data-theme="minimal"],[data-theme="saas"]) .side .grp{color:var(--sbm)}
+:root:is([data-theme="minimal"],[data-theme="saas"]) .side .grp{text-transform:none;letter-spacing:0;font-size:12px;font-weight:600}
+:root:is([data-theme="minimal"],[data-theme="saas"]) .side .nv{color:var(--sbt);border-radius:10px;padding:9px 12px;font-weight:500;transition:background .15s,color .15s}
+:root:is([data-theme="minimal"],[data-theme="saas"]) .side .nv:hover{background:var(--sbh);color:var(--tx)}
+:root:is([data-theme="minimal"],[data-theme="saas"]) .side .nv.on{background:var(--tint);color:var(--b1);font-weight:700;box-shadow:none}
+:root:is([data-theme="minimal"],[data-theme="saas"]) .nv.on.ext::after{color:var(--b1)}
+:root:is([data-theme="minimal"],[data-theme="saas"]) .side .nv-locked{border-color:var(--bd);color:var(--mu)}
+:root:is([data-theme="minimal"],[data-theme="saas"]) .side .nv-locked:hover{border-color:var(--b1);color:var(--b1)}
+:root:is([data-theme="minimal"],[data-theme="saas"]) .side-bottom{border-top-color:var(--ln)}
+/* bilah atas */
+:root:is([data-theme="minimal"],[data-theme="saas"]) .top{background:rgba(255,255,255,.88);-webkit-backdrop-filter:saturate(1.4) blur(10px);backdrop-filter:saturate(1.4) blur(10px);border-bottom:1px solid var(--ln);box-shadow:none}
+:root:is([data-theme="minimal"],[data-theme="saas"]) .av{background:var(--tint);color:var(--b1);font-weight:700}
+:root:is([data-theme="minimal"],[data-theme="saas"]) .chip{border-radius:99px;background:var(--tint);color:var(--b1);text-transform:none;letter-spacing:0;font-size:12px;padding:3px 10px}
+:root:is([data-theme="minimal"],[data-theme="saas"]) .menu{border-radius:10px;border-color:var(--bd)}
+/* kartu & komponen */
+:root:is([data-theme="minimal"],[data-theme="saas"]) .card,:root:is([data-theme="minimal"],[data-theme="saas"]) .sd-stat{border-radius:16px;border:1px solid var(--ln);box-shadow:none}
+:root:is([data-theme="minimal"],[data-theme="saas"]) .card{padding:18px 20px}
+:root:is([data-theme="minimal"],[data-theme="saas"]) .card>b:first-child{font-size:16px;font-weight:700}
+:root:is([data-theme="minimal"],[data-theme="saas"]) .btn{border-radius:12px;padding:10px 16px;font-weight:600;box-shadow:none}
+:root:is([data-theme="minimal"],[data-theme="saas"]) .btn.o{background:#fff;border:1px solid var(--bd);color:var(--tx)}
+:root:is([data-theme="minimal"],[data-theme="saas"]) .btn.o:hover{background:var(--sf)}
+:root:is([data-theme="minimal"],[data-theme="saas"]) :is(input,select,textarea){border-radius:12px;padding:10px 14px;border-color:#E2E6EC;background:#fff}
+:root:is([data-theme="minimal"],[data-theme="saas"]) :is(input,select,textarea):focus{border-color:var(--b1);box-shadow:0 0 0 3px var(--ring)}
+:root:is([data-theme="minimal"],[data-theme="saas"]) :is(input[type=radio],input[type=checkbox]){padding:0}
+:root:is([data-theme="minimal"],[data-theme="saas"]) label{font-weight:600}
+:root:is([data-theme="minimal"],[data-theme="saas"]) .tabs{background:var(--sf);border-radius:12px;padding:4px}
+:root:is([data-theme="minimal"],[data-theme="saas"]) .tabs button{border-radius:9px;font-weight:600}
+:root:is([data-theme="minimal"],[data-theme="saas"]) .tabs button.on{background:#fff;color:var(--tx);box-shadow:0 1px 3px rgba(15,23,42,.10)}
+:root:is([data-theme="minimal"],[data-theme="saas"]) th{background:transparent;color:var(--mu);font-size:12px;font-weight:600;text-transform:none;letter-spacing:0;border-bottom:1px solid var(--ln)}
+:root:is([data-theme="minimal"],[data-theme="saas"]) td{border-bottom-color:#F3F4F6}
+:root:is([data-theme="minimal"],[data-theme="saas"]) tbody tr:hover td{background:#FAFBFC}
+:root:is([data-theme="minimal"],[data-theme="saas"]) .pl{border-radius:99px;padding:2px 10px;font-size:12px}
+:root:is([data-theme="minimal"],[data-theme="saas"]) .alert{border-radius:12px;border-left-width:1px!important;box-shadow:none}
+:root:is([data-theme="minimal"],[data-theme="saas"]) .alert.ok{background:color-mix(in srgb,var(--ok) 7%,#fff)!important;border-color:color-mix(in srgb,var(--ok) 25%,#fff)!important}
+:root:is([data-theme="minimal"],[data-theme="saas"]) .alert.er{background:color-mix(in srgb,var(--er) 7%,#fff)!important;border-color:color-mix(in srgb,var(--er) 25%,#fff)!important}
+:root:is([data-theme="minimal"],[data-theme="saas"]) .alert.wr{background:color-mix(in srgb,var(--wr) 7%,#fff)!important;border-color:color-mix(in srgb,var(--wr) 25%,#fff)!important}
+:root:is([data-theme="minimal"],[data-theme="saas"]) :is(.plan,.opt,.step,.dz,.sd-plan,.pp-input,.pp-periods,.bank,.item,.lesson,.sd-back){border-radius:12px}
+:root:is([data-theme="minimal"],[data-theme="saas"]) :is(.item,.lesson){border-color:var(--ln)}
+:root:is([data-theme="minimal"],[data-theme="saas"]) .opt:has(input:checked){border-color:var(--b1);background:var(--tint)}
+:root:is([data-theme="minimal"],[data-theme="saas"]) .bar{background:var(--sf)}
+:root:is([data-theme="minimal"],[data-theme="saas"]) .lc{border-radius:20px;border-color:var(--ln);box-shadow:0 1px 2px rgba(15,23,42,.04);padding:32px}
+:root:is([data-theme="minimal"],[data-theme="saas"]) .lc .brand-copy strong{letter-spacing:-.02em}
+:root:is([data-theme="minimal"],[data-theme="saas"]) dialog{border-radius:18px;box-shadow:0 20px 50px rgba(15,23,42,.18)}
+:root:is([data-theme="minimal"],[data-theme="saas"]) dialog .dh{border-bottom-color:var(--ln)}
+:root:is([data-theme="minimal"],[data-theme="saas"]) .tabbar{background:rgba(255,255,255,.96);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-top:1px solid var(--ln)}
+:root:is([data-theme="minimal"],[data-theme="saas"]) .tabbar a.on{color:var(--b1);font-weight:700;box-shadow:none}
+:root:is([data-theme="minimal"],[data-theme="saas"]) .tabbar a.on .ic{background:var(--tint);border-radius:99px;padding:3px 14px;box-sizing:content-box}
+:root:is([data-theme="minimal"],[data-theme="saas"]) .side .brand-logo{box-shadow:none;border:1px solid var(--ln)}
+@media(max-width:900px){:root:is([data-theme="minimal"],[data-theme="saas"]) #nav:checked~.app .side{box-shadow:0 0 40px rgba(15,23,42,.18)}:root:is([data-theme="minimal"],[data-theme="saas"]) .scrim{background:rgba(15,23,42,.35)}}
+
+/* ══════════════ Tema "Biru Modern" (data-theme="saas") ══════════════
+   Acuan: "Blue and White Modern SaaS Dashboard UI" (Canva). Kanvas abu muda, kartu putih bersudut 20px tanpa garis,
+   tombol & menu aktif berbentuk pil biru, kartu statistik pertama diblok biru penuh, font Poppins.
+   Semua portal memakai biru yang sama (#1166DD). Komponen dasar ikut aturan tema Minimalis di atas. */
+:root[data-theme="saas"]{
+  --bg:#F3F4F6;--cd:#FFFFFF;--tx:#111827;--mu:#6B7280;--bd:#E5E7EB;--sf:#F3F4F6;--ln:#ECEEF1;
+  --b1:#1166DD;--b2:#1166DD;--b3:#A9CBF5;--pr:#1166DD;--pr2:#3D8BF0;--on:#FFFFFF;--tint:#E8F1FD;
+  --ok:#047857;--wr:#B45309;--er:#B91C1C;--or:#F59E0B;
+  --sb:#FFFFFF;--sbt:#4B5563;--sbm:#9CA3AF;--sbh:#F3F4F6;--sba:#1166DD;--sbat:#FFFFFF;--sbb:#ECEEF1;
+  --grad:linear-gradient(135deg,#1166DD,#3D8BF0);--shadow:0 1px 2px rgba(17,24,39,.04);
+  --hf:Poppins,Inter,system-ui,sans-serif;color-scheme:light}
+:root[data-theme="saas"] body{font-family:Poppins,Inter,system-ui,sans-serif}
+:root[data-theme="saas"] :is(h1,h2,h3,.big,.portal-heading b,.school-name){font-weight:600;letter-spacing:-.02em}
+:root[data-theme="saas"] h2{font-size:clamp(22px,3.4vw,30px)}
+/* menu aktif & tombol: pil biru */
+:root[data-theme="saas"] .side{border-right:0;box-shadow:1px 0 0 var(--ln)}
+:root[data-theme="saas"] .side .nv{border-radius:999px;padding:10px 16px}
+:root[data-theme="saas"] .side .nv.on{background:var(--grad);color:#fff;font-weight:600;box-shadow:0 6px 16px rgba(17,102,221,.25)}
+:root[data-theme="saas"] .nv.on.ext::after{color:#fff}
+:root[data-theme="saas"] .side .nv.on .pl{background:#fff;color:var(--b1)}
+:root[data-theme="saas"] .btn{background:var(--grad);border-radius:999px;padding:10px 20px;box-shadow:0 4px 12px rgba(17,102,221,.22)}
+:root[data-theme="saas"] .btn:hover{filter:brightness(1.05)}
+:root[data-theme="saas"] .btn.o{background:#fff;border:1px solid var(--bd);color:var(--tx);box-shadow:none}
+:root[data-theme="saas"] .btn.er{background:var(--er);box-shadow:none}
+:root[data-theme="saas"] .tabs{border-radius:999px}
+:root[data-theme="saas"] .tabs button{border-radius:999px}
+:root[data-theme="saas"] .tabs button.on{background:var(--b1);color:#fff;box-shadow:0 4px 10px rgba(17,102,221,.22)}
+:root[data-theme="saas"] .chip{background:var(--tint);color:var(--b1)}
+:root[data-theme="saas"] .av{background:var(--grad);color:#fff}
+/* bilah atas putih tanpa garis */
+:root[data-theme="saas"] .top{background:rgba(255,255,255,.92);border-bottom:0;box-shadow:0 1px 0 var(--ln)}
+/* kartu putih tanpa garis, sudut 20px */
+:root[data-theme="saas"] .card,:root[data-theme="saas"] .sd-stat{border:0;border-radius:20px;box-shadow:var(--shadow)}
+:root[data-theme="saas"] :is(input,select,textarea){border-radius:12px;background:#fff}
+:root[data-theme="saas"] .lc{border:0;border-radius:24px;box-shadow:0 10px 30px rgba(17,24,39,.06)}
+/* kartu statistik pertama diblok biru (hanya kartu angka: punya .big / .val) */
+:root[data-theme="saas"] .gr>.card:first-child:has(.big),:root[data-theme="saas"] .sd-stats>.sd-stat:first-child{background:var(--grad);color:#fff;box-shadow:0 10px 24px rgba(17,102,221,.25)}
+:root[data-theme="saas"] .gr>.card:first-child:has(.big) :is(.mu,.big,b,span,small,div,a),:root[data-theme="saas"] .sd-stats>.sd-stat:first-child :is(.lbl,.val,.note,small,span){color:#fff}
+:root[data-theme="saas"] .gr>.card:first-child:has(.big) .pl{background:rgba(255,255,255,.22);color:#fff}
+:root[data-theme="saas"] .sd-stats>.sd-stat:first-child .bar{background:rgba(255,255,255,.3)}
+:root[data-theme="saas"] .sd-stats>.sd-stat:first-child .bar i{background:#fff}
+:root[data-theme="saas"] .tabbar a.on .ic{background:var(--b1);color:#fff}
 /* ── Responsif layar sempit (HP 320–412px): tidak ada elemen yang memaksa halaman melebar ke samping ── */
 .row>*{min-width:min(150px,100%)}                 /* tombol/isian di .row boleh lebih sempit dari 150px bila layar sempit */
 .row>.btn{max-width:100%}

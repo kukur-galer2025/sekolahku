@@ -29,7 +29,7 @@ class PlanFeaturesTest extends TestCase
 
     public function test_peta_fitur_sesuai_spreadsheet(): void
     {
-        $this->assertSame(['pdf_import', 'jurnal', 'jkelas', 'tugas', 'agenda', 'wali', 'struktur', 'piket', 'cbt', 'leger', 'pembiasaan', 'library', 'denah_editor', 'kas'], Plan::locked('starter'));
+        $this->assertSame(['pdf_import', 'jurnal', 'jkelas', 'tugas', 'agenda', 'wali', 'struktur', 'piket', 'cbt', 'leger', 'pembiasaan', 'library', 'denah_editor', 'kas', 'ekskul'], Plan::locked('starter'));
         $this->assertSame(['cbt', 'leger', 'pembiasaan', 'library', 'denah_editor'], Plan::locked('pro'));
         $this->assertSame([], Plan::locked('all_service'));
         $this->assertTrue(Plan::allows('starter', 'qr')); // fitur tak terdaftar = semua paket

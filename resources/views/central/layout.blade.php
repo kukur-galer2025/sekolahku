@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" data-theme="saas">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>@yield('title', 'MyPresence') — ParamaEdu.Tech</title>
 <link rel="icon" href="{{ asset('img/logo.png') }}">
-<link rel="stylesheet" href="{{ asset('css/portal.css') }}?v=33">
+<link rel="stylesheet" href="{{ asset('css/portal.css') }}?v=34">
 <script src="/js/csp-actions.js?v=1" defer></script></head>
 <body>
 <div class="pub">

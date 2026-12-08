@@ -128,7 +128,46 @@ class School extends Model
     {
         $set = (string) $this->setting('academic_year', '');
 
-        return preg_match('/^\d{4}\/\d{4}$/', $set) ? $set : \App\Support\SchoolLevel::academicYear($this->localNow());
+        return preg_match('/^\d{4}\/\d{4}$/', $set) ? $set : \App\Support\SchoolLevel::academicYear($this->localNow(), $this->yearStart());
+    }
+
+    /** Tanggal mulai tahun ajaran "MM-DD" (settings.year_start, bawaan 07-01). */
+    public function yearStart(): string
+    {
+        $v = (string) $this->setting('year_start', '');
+
+        return \App\Support\SchoolLevel::validYearStart($v) ? $v : '07-01';
+    }
+
+    /**
+     * Semester berjalan: Gasal | Genap. Satu sumber untuk semua modul (Leger, Daftar Nilai, CBT).
+     * settings.semester bila diatur; data lama dari settings.leger.semester; kalau tidak, dari tanggal.
+     */
+    public function currentSemester(): string
+    {
+        foreach ([$this->setting('semester'), $this->setting('leger.semester')] as $v) {
+            if (in_array($v, ['Gasal', 'Genap'], true)) {
+                return $v;
+            }
+        }
+        [$start] = $this->academicYearRange($this->currentAcademicYear());
+
+        return $this->localNow()->toDateString() >= \Carbon\CarbonImmutable::parse($start)->addMonths(6)->toDateString() ? 'Genap' : 'Gasal';
+    }
+
+    /** Periode aktif, mis. "Gasal 2026/2027" (dipakai sebagai term buku nilai & leger). */
+    public function currentTerm(): string
+    {
+        return $this->currentSemester().' '.$this->currentAcademicYear();
+    }
+
+    /** @return array{0:string,1:string} tanggal awal & akhir (Y-m-d) satu tahun ajaran, mis. 2026/2027 → 2026-07-01 s.d. 2027-06-30 */
+    public function academicYearRange(string $year): array
+    {
+        [$a] = explode('/', $year) + [0 => (string) date('Y')];
+        $start = \Carbon\CarbonImmutable::parse(((int) $a).'-'.$this->yearStart());
+
+        return [$start->toDateString(), $start->addYear()->subDay()->toDateString()];
     }
 
     /** Sudah diverifikasi Parama Tech (NPSN dicek). */

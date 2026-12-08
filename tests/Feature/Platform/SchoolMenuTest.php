@@ -82,7 +82,7 @@ class SchoolMenuTest extends TestCase
         $super = $this->superadmin();
         $all = array_keys(SchoolMenu::CATALOG);
         $this->actingAs($super)->post($this->central('panel/paket/template-menu'), ['name' => 'Pesantren', 'description' => 'Sekolah berasrama',
-            'names' => ['kas' => ['student' => 'Kas Asrama'], 'pembiasaan' => ['admin' => 'Tahfidz & Adab', 'teacher' => 'Tahfidz & Adab', 'student' => 'Tahfidz & Adab']],
+            'names' => ['kas' => ['student' => 'Kas Asrama'], 'library' => ['admin' => 'Tahfidz & Adab', 'teacher' => 'Tahfidz & Adab', 'student' => 'Tahfidz & Adab']],
             'show' => array_values(array_diff($all, ['piket']))])->assertRedirect()->assertSessionHas('ok');
         $t = MenuTemplate::where('name', 'Pesantren')->firstOrFail();
         $this->assertSame('Kas Asrama', $t->menu()['names']['kas']['student']);

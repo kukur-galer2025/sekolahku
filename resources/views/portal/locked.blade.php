@@ -4,8 +4,8 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Layanan diblokir sementara · {{ $school->name }} — MyPresence</title>
 <link rel="icon" href="/pwa/icons/admin-192.png">
-<link rel="stylesheet" href="{{ asset('css/portal.css') }}?v=33">
-<script @nonce>try{document.documentElement.dataset.theme=localStorage.getItem('mp_theme')||'vista'}catch(e){document.documentElement.dataset.theme='vista'}</script>
+<link rel="stylesheet" href="{{ asset('css/portal.css') }}?v=34">
+<script @nonce>try{document.documentElement.dataset.theme=localStorage.getItem('mp_theme')||'saas'}catch(e){document.documentElement.dataset.theme='saas'}</script>
 </head>
 <body>
 <div class="login">

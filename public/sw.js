@@ -5,9 +5,9 @@
  * - POST/PUT/DELETE (scan presensi, simpan jurnal, dll.) TIDAK PERNAH di-cache: presensi wajib online.
  * - Halaman portal Blade, panel, dan webhook tidak disentuh.
  */
-const SHELL = 'mp-shell-v12'; // v12: menu Ekstrakurikuler & ikon baru (ti.svg v3)
+const SHELL = 'mp-shell-v13'; // v13: menu Ekstrakurikuler baru, tema Biru Modern
 const DATA = 'mp-data-v1';
-const PRECACHE = ['/app', '/fonts/inter-latin-400.woff', '/fonts/inter-latin-500.woff', '/fonts/inter-latin-600.woff', '/fonts/inter-latin-700.woff',
+const PRECACHE = ['/app', '/fonts/poppins-latin-400.woff', '/fonts/poppins-latin-600.woff', '/fonts/plus-jakarta-sans-latin-400.woff2', '/fonts/plus-jakarta-sans-latin-600.woff2', '/fonts/plus-jakarta-sans-latin-700.woff2', '/fonts/inter-latin-400.woff', '/fonts/inter-latin-500.woff', '/fonts/inter-latin-600.woff', '/fonts/inter-latin-700.woff',
   '/fonts/montserrat-latin-700.woff', '/fonts/montserrat-latin-800.woff', '/img/logo-vertical.svg',
   '/pwa/icons/icon-192.png', '/pwa/icons/badge-96.png', '/img/logo.png', '/manifest.webmanifest', '/pwa/ti.svg?v=3', '/js/csp-actions.js?v=1'];
 const APPS = /^\/(admin|guru|siswa)\/?$/; // tiga aplikasi terpisah

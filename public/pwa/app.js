@@ -97,13 +97,13 @@ addEventListener('offline', () => setOffline(true));
 // ── Navigasi per peran ────────────────────────────────────────────
 const NAV = {
   admin: [['dash', 'Dashboard', 'home'], ['qr', 'Absensi Masuk Kelas', 'camera'], ['guru', 'Data Guru', 'chalkboard-teacher'], ['kartuguru', 'Kartu Login Guru', 'id-badge-2'], ['siswa', 'Data Siswa', 'users'], ['jurnal', 'Jurnal', 'notebook'],
-    ['jadwal', 'Jadwal KBM', 'calendar-week'], ['cbt', 'CBT', 'device-desktop'], ['leger', 'Leger Rapor', 'chart-bar'], ['pembiasaan', 'Ekstrakurikuler', 'award'],
-    ['library', 'MP-Library', 'book'], ['wali', 'Wali Kelas', 'presentation'], ['info', 'Agenda', 'calendar-event'], ['pengaturan', 'Pengaturan Presensi', 'settings'], ['setelan', 'Pengaturan Sekolah', 'settings'], ['denah', 'Denah Sekolah', 'building'], ['profil', 'Profil', 'user']],
+    ['jadwal', 'Jadwal KBM', 'calendar-week'], ['cbt', 'CBT', 'device-desktop'], ['leger', 'Leger Rapor', 'chart-bar'],
+    ['library', 'MP-Library', 'book'], ['wali', 'Wali Kelas', 'presentation'], ['ekskul', 'Ekstrakurikuler', 'users-group'], ['info', 'Agenda', 'calendar-event'], ['pengaturan', 'Pengaturan Presensi', 'settings'], ['setelan', 'Pengaturan Sekolah', 'settings'], ['denah', 'Denah Sekolah', 'building'], ['profil', 'Profil', 'user']],
   teacher: [['dash', 'Dashboard', 'home'], ['qr', 'Absensi Masuk Kelas', 'camera'], ['jurnal', 'Jurnal', 'notebook'], ['tugas', 'Penugasan', 'clipboard-text'], ['nilai', 'Daftar Nilai', 'file-spreadsheet'], ['jadwal', 'Jadwal Mengajar', 'calendar-week'],
-    ['info', 'Agenda', 'calendar-event'], ['cbt', 'CBT', 'device-desktop'], ['wali', 'Wali Kelas', 'presentation'], ['leger', 'Leger Rapor', 'chart-bar'], ['pembiasaan', 'Ekstrakurikuler', 'award'],
+    ['info', 'Agenda', 'calendar-event'], ['cbt', 'CBT', 'device-desktop'], ['wali', 'Wali Kelas', 'presentation'], ['leger', 'Leger Rapor', 'chart-bar'], ['ekskul', 'Ekstrakurikuler', 'users-group'],
     ['library', 'MP-Library', 'book'], ['denah', 'Denah Sekolah', 'building'], ['profil', 'Profil', 'user']],
   student: [['dash', 'Dashboard', 'home'], ['scan', 'Absensi Masuk Kelas', 'camera'], ['rekap', 'Rekap Absensi', 'chart-bar'], ['jadwal', 'Jadwal Pelajaran', 'calendar-week'], ['denah', 'Denah Sekolah', 'building'], ['jkelas', 'Jurnal Kelas', 'notebook'],
-    ['tugas', 'Tugas-Ku', 'clipboard-text'], ['cbt', 'CBT', 'device-desktop'], ['info', 'Informasi', 'speakerphone'], ['pembiasaan', 'Ekstrakurikuler', 'award'], ['struktur', 'Struktur Kelas', 'hierarchy-2'], ['kas', 'Kas Kelas', 'receipt'], ['piket', 'Jadwal Piket', 'spray'],
+    ['tugas', 'Tugas-Ku', 'clipboard-text'], ['cbt', 'CBT', 'device-desktop'], ['info', 'Informasi', 'speakerphone'], ['struktur', 'Struktur Kelas', 'hierarchy-2'], ['kas', 'Kas Kelas', 'receipt'], ['ekskul', 'Ekskul-Ku', 'users-group'], ['piket', 'Jadwal Piket', 'spray'],
     ['library', 'MP-Library', 'book'], ['profil', 'Profil', 'user']],
 };
 /**
@@ -139,7 +139,7 @@ const TABS = { admin: ['dash', 'qr', 'siswa', 'jadwal'], teacher: ['dash', 'qr',
 const ADMIN_MENU = [
   [null, ['dash', 'qr', 'jadwal', 'info']],
   ['Data sekolah', ['guru', 'kartuguru', 'siswa', ['portal:classrooms', 'Kelas & Rombel', 'building'], ['portal:imports', 'Impor Data', 'file-import']]],
-  ['Akademik', ['jurnal', 'wali', 'leger', 'cbt', 'pembiasaan', 'library']], // Agenda & Informasi digabung di menu "Agenda"
+  ['Akademik', ['jurnal', 'wali', 'ekskul', 'leger', 'cbt', 'library']], // Agenda & Informasi digabung di menu "Agenda"
   ['Pengaturan', ['setelan', ['portal:billing', 'Langganan', 'credit-card']]],
 ];
 /** Isi halaman Pengaturan Sekolah: [tujuan, judul, keterangan, ikon]. */
@@ -148,7 +148,7 @@ const SETTINGS = [
   ['portal:print_qr', 'Cetak QR Kelas', 'QR yang ditempel di tiap kelas untuk absensi siswa.', 'qrcode'],
   ['portal:school', 'Profil Sekolah', 'Nama, logo, NPSN, alamat, dan kontak sekolah.', 'id-badge-2'],
   ['portal:share', 'Bagikan Aplikasi', 'Link, kode sekolah, dan poster untuk guru & siswa.', 'share'],
-  ['portal:year', 'Tahun Ajaran & Kelulusan', 'Tutup tahun ajaran, naik kelas, kelulusan, mutasi.', 'school'],
+  ['portal:year', 'Tahun Ajaran & Kelulusan', 'Semester aktif, tutup tahun ajaran, naik kelas, kelulusan, arsip per tahun.', 'school'],
   ['portal:privacy', 'Data & Privasi', 'Persetujuan orang tua, ekspor & penghapusan data (UU PDP).', 'shield-lock'],
   ['portal:audit', 'Log Akses', 'Riwayat masuk dan tindakan penting di akun sekolah.', 'history'],
   ['#/profil', 'Profil Saya', 'Nama, foto, password, dan verifikasi 2 langkah akun Anda.', 'user'],
@@ -176,6 +176,8 @@ async function loadPages() {
   }
   // Kas Kelas (siswa): modul terpisah, dimuat saat dibuka.
   if (S.user.role === 'student') PAGES.kas = async (el) => (await import('./kas.js' + V)).kasPage(el);
+  // Ekstrakurikuler (admin, guru, siswa): modul terpisah, dimuat saat dibuka.
+  PAGES.ekskul = async (el, q) => (await import('./ekskul.js' + V)).ekskulPage(el, q || {});
   PAGES.denah = async (el) => {
     el.innerHTML = hdr('Denah Sekolah', 'Letak ruang kelas, laboratorium, dan fasilitas sekolah') + '<div class="card" id="dnBox"><div class="mu">Memuat denah…</div></div>';
     await staff.denahCard($('#dnBox', el));
@@ -350,10 +352,10 @@ document.addEventListener('click', async (e) => {
   if (a.dataset.act === 'install') install();
 });
 
-/** Pilihan tema: Vista Aero (bawaan), Klasik terang, Gelap. Disimpan per perangkat. */
+/** Pilihan tema: Biru Modern (bawaan), Minimalis, Vista Aero, Klasik terang, Gelap. Disimpan per perangkat. */
 function themePicker() {
-  const cur = document.documentElement.dataset.theme || 'vista';
-  const T = [['vista', 'Vista Aero', 'Kaca biru mengilap ala Windows Vista (bawaan)'], ['light', 'Klasik terang', 'Datar & bersih, sidebar gelap'], ['dark', 'Gelap', 'Nyaman di malam hari, hemat baterai layar OLED']];
+  const cur = document.documentElement.dataset.theme || 'saas';
+  const T = [['saas', 'Biru Modern', 'Kartu putih, tombol pil biru, font Poppins (bawaan)'], ['minimal', 'Minimalis', 'Putih bersih, font Plus Jakarta Sans'], ['vista', 'Vista Aero', 'Kaca biru mengilap ala Windows Vista'], ['light', 'Klasik terang', 'Datar & bersih, sidebar gelap'], ['dark', 'Gelap', 'Nyaman di malam hari, hemat baterai layar OLED']];
   const d = dialog('Tema tampilan', `<div class="theme-pick">${T.map(([v, l, x]) => `<label class="opt"><input type="radio" name="th" value="${v}" ${v === cur ? 'checked' : ''}><span class="th-sw th-${v}" aria-hidden="true"></span><span><b>${l}</b><br><span class="mu">${x}</span></span></label>`).join('')}</div>`);
   d.querySelectorAll('input[name="th"]').forEach((r) => (r.onchange = () => {
     document.documentElement.dataset.theme = r.value;
@@ -652,9 +654,9 @@ async function passkeyNudge(page) {
 /** Jenis notifikasi → ikon & label (selaras dengan Notifier di server). */
 const NTYPE = {
   assignment: ['clipboard-text', 'Penugasan'], submission: ['clipboard-text', 'Tugas dikumpulkan'], announcement: ['speakerphone', 'Informasi'], agenda: ['calendar-event', 'Agenda'], cbt: ['device-desktop', 'CBT'],
-  class_cash: ['receipt', 'Kas Kelas'], class_role: ['hierarchy-2', 'Struktur Kelas'], coordinator: ['id-badge-2', 'Koordinator'], habit: ['award', 'Ekstrakurikuler'],
+  class_cash: ['receipt', 'Kas Kelas'], class_role: ['hierarchy-2', 'Struktur Kelas'], coordinator: ['id-badge-2', 'Koordinator'], habit: ['heartbeat', 'Pembiasaan'], ekskul: ['users-group', 'Ekstrakurikuler'],
   library: ['book', 'MP-Library'], import: ['file-import', 'Impor Data'], absent_recap: ['chart-bar', 'Rekap Presensi'], student_exit: ['users', 'Data Siswa'],
-  homeroom_vacant: ['presentation', 'Wali Kelas'], year_reminder: ['calendar', 'Tahun Ajaran'], year_closed: ['calendar', 'Tahun Ajaran'], retention_warning: ['shield-lock', 'Data'],
+  homeroom_vacant: ['presentation', 'Wali Kelas'], year_reminder: ['calendar', 'Tahun Ajaran'], term_reminder: ['calendar', 'Semester'], year_closed: ['calendar', 'Tahun Ajaran'], retention_warning: ['shield-lock', 'Data'],
   graduated: ['certificate', 'Kelulusan'], alumni_ending: ['user', 'Akun'],
 };
 

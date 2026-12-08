@@ -451,12 +451,12 @@ async function leger(el, q) {
         ${st.master_name ? '<button class="linkbtn" id="lmreset" type="button" style="margin-top:8px">Kembali ke struktur bawaan</button>' : ''}</div>
       <form class="card" id="lsf"><b>Periode & penandatangan</b>
         <div class="row"><div><label for="lsm">Semester</label><select id="lsm" name="semester">${['Gasal', 'Genap'].map((x) => `<option ${x === st.semester ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
-          <div><label for="lta">Tahun ajaran</label><input id="lta" name="year" value="${esc(st.year)}" placeholder="2026/2027" required></div></div>
+          <div><label for="lta">Tahun ajaran</label><input id="lta" name="year" value="${esc(st.year)}" readonly aria-readonly="true" title="Diganti lewat menu Tahun Ajaran"></div></div>
         <div class="row"><div><label for="lks">Kepala sekolah</label><input id="lks" name="principal_name" value="${esc(st.principal_name)}" maxlength="120"></div>
           <div><label for="lnip">NIP</label><input id="lnip" name="principal_nip" value="${esc(st.principal_nip)}" maxlength="40"></div>
           <div><label for="lct">Kota (tanggal rapor)</label><input id="lct" name="city" value="${esc(st.city)}" maxlength="60"></div></div>
         <button class="btn" style="margin-top:12px">Simpan pengaturan</button>
-        <p class="mu" style="margin-top:8px">Mengganti semester/tahun ajaran membuka leger baru; leger lama tetap tersimpan.</p></form>
+        <p class="mu" style="margin-top:8px">Semester berlaku untuk semua modul (Leger, Daftar Nilai, CBT). Mengganti semester membuka leger baru; leger lama tetap tersimpan. Tahun ajaran diganti lewat <a href="${window.MP.BOOT?.portal?.year || '/tahun-ajaran'}">Tahun Ajaran</a>.</p></form>
     </div>
     <div class="card"><div class="row" style="align-items:center"><b>Distribusi ke wali kelas · ${esc(D.term)}</b><button class="btn nf" id="lgdall" type="button">Distribusikan ke semua wali kelas</button></div>
       <p class="mu" style="margin:4px 0 10px">${D.classes.filter((c) => c.homeroom).length} dari ${D.classes.length} kelas sudah punya wali kelas. Guru non-wali tidak menerima leger.</p>

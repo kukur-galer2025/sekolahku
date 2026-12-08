@@ -33,7 +33,120 @@ class LifecycleController extends Controller
             'classrooms' => Classroom::query()->orderBy('name')->get(['id', 'name', 'grade']),
             'history' => AcademicYearClosure::query()->with('creator:id,name')->latest('id')->limit(10)->get(),
             'twoFactor' => (bool) request()->user()->two_factor_confirmed_at,
+            'semester' => $school->currentSemester(),
+            'yearStart' => $school->yearStart(),
+            'range' => $school->academicYearRange($school->currentAcademicYear()),
+            'canSetYear' => ! AcademicYearClosure::query()->whereNull('undone_at')->exists(),
+            'years' => $this->years(),
         ]);
+    }
+
+    /** Periode: ganti semester (Gasal ↔ Genap), tanggal awal tahun ajaran, dan koreksi tahun ajaran (hanya sebelum pernah Tutup Tahun). */
+    public function period(Request $request, \App\Services\Platform\AuditLogger $audit): RedirectResponse
+    {
+        $school = $this->tenant->get();
+        $d = $request->validate([
+            'semester' => ['nullable', 'in:Gasal,Genap'],
+            'year_start_month' => ['nullable', 'integer', 'between:1,12'], 'year_start_day' => ['nullable', 'integer', 'between:1,28'],
+            'academic_year' => ['nullable', 'regex:/^\d{4}\/\d{4}$/'],
+        ], ['academic_year.regex' => 'Tahun ajaran ditulis seperti 2026/2027.'], ['academic_year' => 'tahun ajaran']);
+
+        $settings = $school->settings ?? [];
+        $before = $school->currentTerm();
+        $msg = [];
+        if (! empty($d['semester']) && $d['semester'] !== $school->currentSemester()) {
+            $settings['semester'] = $d['semester'];
+            unset($settings['leger']['semester']);
+            $msg[] = "Semester {$d['semester']} dimulai";
+        }
+        if (! empty($d['year_start_month']) && ! empty($d['year_start_day'])) {
+            $settings['year_start'] = sprintf('%02d-%02d', $d['year_start_month'], $d['year_start_day']);
+            $msg[] = 'Awal tahun ajaran disimpan';
+        }
+        if (! empty($d['academic_year']) && $d['academic_year'] !== $school->currentAcademicYear()) {
+            [$a, $b] = array_map('intval', explode('/', $d['academic_year']));
+            if ($b !== $a + 1) {
+                throw ValidationException::withMessages(['academic_year' => 'Tahun kedua harus satu tahun setelah tahun pertama (mis. 2026/2027).']);
+            }
+            if (AcademicYearClosure::query()->whereNull('undone_at')->exists()) {
+                throw ValidationException::withMessages(['academic_year' => 'Tahun ajaran sudah dikelola lewat Tutup Tahun Ajaran. Ganti tahun dengan menutup tahun berjalan.']);
+            }
+            $settings['academic_year'] = $d['academic_year'];
+            $msg[] = "Tahun ajaran dikoreksi menjadi {$d['academic_year']}";
+        }
+        if (! $msg) {
+            return back()->with('ok', 'Tidak ada yang berubah.');
+        }
+        $school->forceFill(['settings' => $settings])->save();
+        $audit->log('term.changed', "Periode diubah: {$before} → {$school->currentTerm()}", $school, $request->user());
+
+        return back()->with('ok', implode('. ', $msg).'. Periode aktif sekarang '.$school->currentTerm().' (berlaku untuk Leger, Daftar Nilai, dan CBT).');
+    }
+
+    /** @return list<string> tahun ajaran yang punya data, terbaru dulu */
+    private function years(): array
+    {
+        $school = $this->tenant->get();
+
+        return \App\Models\StudentEnrollment::query()->distinct()->pluck('academic_year')
+            ->merge(AcademicYearClosure::query()->whereNull('undone_at')->pluck('from_year'))
+            ->push($school->currentAcademicYear())
+            ->filter(fn ($y) => preg_match('/^\d{4}\/\d{4}$/', (string) $y))->unique()->sortDesc()->values()->all();
+    }
+
+    /** Arsip satu tahun ajaran: siswa per kelas, rekap kehadiran, buku nilai, kas kelas, dan jadwal yang diarsipkan. */
+    public function archive(string $year, YearClosure $closure): View
+    {
+        $year = str_replace('-', '/', $year);
+        abort_unless(preg_match('/^\d{4}\/\d{4}$/', $year), 404);
+        $school = $this->tenant->get();
+        [$start, $end] = $school->academicYearRange($year);
+
+        $enr = \App\Models\StudentEnrollment::query()->where('academic_year', $year)->get(['student_id', 'classroom_name', 'status']);
+        $classOf = $enr->pluck('classroom_name', 'student_id');
+        $att = Attendance::query()->whereBetween('date', [$start, $end])->whereIn('student_id', $classOf->keys())
+            ->selectRaw('student_id, status, count(*) as n')->groupBy('student_id', 'status')->get();
+        $classes = [];
+        foreach ($enr as $e) {
+            $k = $e->classroom_name ?? '(tanpa kelas)';
+            $classes[$k] ??= ['name' => $k, 'students' => 0, 'status' => [], 'H' => 0, 'S' => 0, 'I' => 0, 'A' => 0];
+            $classes[$k]['students']++;
+            $classes[$k]['status'][$e->status] = ($classes[$k]['status'][$e->status] ?? 0) + 1;
+        }
+        foreach ($att as $r) {
+            $k = $classOf[$r->student_id] ?? '(tanpa kelas)';
+            if (isset($classes[$k]) && in_array($r->status, ['H', 'S', 'I', 'A'], true)) {
+                $classes[$k][$r->status] += (int) $r->n;
+            }
+        }
+        ksort($classes, SORT_NATURAL);
+
+        $books = \App\Models\GradeBook::query()->whereIn('term', ['Gasal '.$year, 'Genap '.$year])
+            ->with(['classroom:id,name', 'teacher:id,name'])->withCount('entries')->orderBy('term')->orderBy('subject')->get()
+            ->groupBy('term');
+
+        $cash = collect($closure->balances($year))->sortBy('name', SORT_NATURAL)->values();
+        $sched = \App\Models\ScheduleArchive::query()->where('academic_year', $year)->latest('id')->first(['id', 'count', 'created_at']);
+
+        return view('portal.lifecycle.archive', [
+            'school' => $school, 'year' => $year, 'years' => $this->years(), 'range' => [$start, $end],
+            'classes' => array_values($classes), 'books' => $books, 'cash' => $cash, 'sched' => $sched,
+            'closure' => AcademicYearClosure::query()->where('from_year', $year)->whereNull('undone_at')->latest('id')->first(),
+            'current' => $year === $school->currentAcademicYear(),
+        ]);
+    }
+
+    /** Jadwal KBM yang diarsipkan saat Tutup Tahun Ajaran (CSV). */
+    public function archivedSchedule(string $year)
+    {
+        $year = str_replace('-', '/', $year);
+        $row = \App\Models\ScheduleArchive::query()->where('academic_year', $year)->latest('id')->first();
+        abort_unless($row, 404);
+        $days = [1 => 'Senin', 2 => 'Selasa', 3 => 'Rabu', 4 => 'Kamis', 5 => 'Jumat', 6 => 'Sabtu', 7 => 'Minggu'];
+        $rows = collect($row->rows ?: [])->map(fn ($r) => [$r['classroom'] ?? '', $days[$r['day']] ?? $r['day'], $r['period_start'],
+            $r['period_start'] + max(1, (int) $r['period_count']) - 1, $r['subject'], $r['teacher'] ?? '']);
+
+        return \App\Support\Csv::download('jadwal-'.str_replace('/', '-', $year).'.csv', ['Kelas', 'Hari', 'Jam ke (mulai)', 'Jam ke (selesai)', 'Mapel', 'Guru'], $rows);
     }
 
     public function close(Request $request, YearClosure $closure): RedirectResponse
@@ -42,13 +155,16 @@ class LifecycleController extends Controller
             'mapping' => ['required', 'array'], 'mapping.*' => ['required', 'string', 'max:20'],
             'repeaters' => ['nullable', 'array'], 'repeaters.*' => ['integer'],
             'confirm' => ['required', 'string', 'max:20'],
+            'options' => ['nullable', 'array'],
+            'options.roles' => ['nullable', 'in:reset,keep'], 'options.homeroom' => ['nullable', 'in:tetap,ikut'],
+            'options.schedules' => ['nullable', 'in:tetap,arsip'], 'options.cash' => ['nullable', 'in:bawa,arsip'],
         ], [], ['confirm' => 'konfirmasi']);
         $this->confirm($request, $data['confirm']);
 
-        $r = $closure->execute($this->tenant->get(), $data['mapping'], $data['repeaters'] ?? [], $request->user());
+        $r = $closure->execute($this->tenant->get(), $data['mapping'], $data['repeaters'] ?? [], $request->user(), $data['options'] ?? []);
         $s = $r->summary;
 
-        return redirect()->route('portal.year')->with('ok', "Tahun ajaran {$r->to_year} dimulai: {$s['naik']} naik kelas, {$s['tinggal']} tinggal kelas, {$s['lulus']} lulus. Bisa dibatalkan sampai ".AcademicYearClosure::UNDO_DAYS.' hari ke depan.');
+        return redirect()->route('portal.year')->with('ok', "Tahun ajaran {$r->to_year} dimulai (semester Gasal): {$s['naik']} naik kelas, {$s['tinggal']} tinggal kelas, {$s['lulus']} lulus. Bisa dibatalkan sampai ".AcademicYearClosure::UNDO_DAYS.' hari ke depan.');
     }
 
     public function undo(Request $request, YearClosure $closure, AcademicYearClosure $academicYearClosure): RedirectResponse
@@ -57,7 +173,7 @@ class LifecycleController extends Controller
         $this->confirm($request, $request->input('confirm'));
         $closure->undo($this->tenant->get(), $academicYearClosure, $request->user());
 
-        return redirect()->route('portal.year')->with('ok', "Penutupan {$academicYearClosure->from_year} dibatalkan. Kelas siswa kembali seperti sebelumnya.");
+        return redirect()->route('portal.year')->with('ok', "Penutupan {$academicYearClosure->from_year} dibatalkan. Kelas siswa, pengurus kelas, wali kelas, kas, jadwal, dan periode kembali seperti sebelumnya.");
     }
 
     /** Langkah berisiko: kode 2FA bila aktif, kalau tidak ketik TUTUP. */
@@ -156,10 +272,10 @@ class LifecycleController extends Controller
     public function exportClosure(AcademicYearClosure $academicYearClosure)
     {
         $c = $academicYearClosure;
-        [$a] = explode('/', $c->from_year);
+        [$start, $end] = $this->tenant->get()->academicYearRange($c->from_year);
         $from = \App\Models\StudentEnrollment::query()->with('student:id,nis,nisn,name')->where('academic_year', $c->from_year)->orderBy('classroom_name')->get();
         $to = \App\Models\StudentEnrollment::query()->where('academic_year', $c->to_year)->pluck('classroom_name', 'student_id');
-        $att = Attendance::query()->whereBetween('date', [$a.'-07-01', ((int) $a + 1).'-06-30'])
+        $att = Attendance::query()->whereBetween('date', [$start, $end])
             ->selectRaw('student_id, status, count(*) as n')->groupBy('student_id', 'status')->get()
             ->groupBy('student_id')->map(fn ($g) => $g->pluck('n', 'status'));
         $label = ['naik' => 'Naik kelas', 'tinggal' => 'Tinggal kelas', 'lulus' => 'Lulus', 'aktif' => 'Tetap', 'mutasi_masuk' => 'Mutasi masuk', 'mutasi_keluar' => 'Mutasi keluar', 'keluar' => 'Keluar', 'nonaktif' => 'Nonaktif'];
@@ -182,9 +298,8 @@ class LifecycleController extends Controller
         $rows = $student->enrollments()->orderBy('academic_year')->get();
         $recap = [];
         foreach ($rows as $e) {
-            [$a] = explode('/', $e->academic_year);
             $counts = Attendance::query()->where('student_id', $student->id)
-                ->whereBetween('date', [$a.'-07-01', ((int) $a + 1).'-06-30'])
+                ->whereBetween('date', $school->academicYearRange($e->academic_year))
                 ->selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status');
             $n = fn (AttendanceStatus $s) => (int) ($counts[$s->value] ?? 0);
             $total = $counts->sum();

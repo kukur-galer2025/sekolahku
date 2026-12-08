@@ -30,12 +30,11 @@ class LegerService
     public function settings(School $school): array
     {
         $s = (array) $school->setting('leger', []);
-        $now = $school->localNow();
-        $defYear = $now->month >= 7 ? $now->year.'/'.($now->year + 1) : ($now->year - 1).'/'.$now->year;
 
         return [
-            'semester' => in_array($s['semester'] ?? null, ['Gasal', 'Genap'], true) ? $s['semester'] : ($now->month >= 7 ? 'Gasal' : 'Genap'),
-            'year' => $s['year'] ?? $defYear,
+            // Satu sumber periode: tahun ajaran & semester sekolah (menu Tahun Ajaran).
+            'semester' => $school->currentSemester(),
+            'year' => $school->currentAcademicYear(),
             'principal_name' => $s['principal_name'] ?? '',
             'principal_nip' => $s['principal_nip'] ?? '',
             'city' => $s['city'] ?? '',
@@ -46,15 +45,24 @@ class LegerService
 
     public function term(School $school): string
     {
-        $s = $this->settings($school);
-
-        return $s['semester'].' '.$s['year'];
+        return $school->currentTerm();
     }
 
+    /**
+     * Semester disimpan ke periode sekolah (berlaku untuk semua modul). Tahun ajaran tidak bisa diganti dari sini:
+     * pergantian tahun lewat Tutup Tahun Ajaran agar kenaikan kelas, riwayat, dan arsip tetap sinkron.
+     */
     public function saveSettings(School $school, array $d): void
     {
+        if (array_key_exists('year', $d) && trim((string) $d['year']) !== '' && trim((string) $d['year']) !== $school->currentAcademicYear()) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['year' => 'Tahun ajaran berjalan '.$school->currentAcademicYear().'. Ganti tahun ajaran lewat menu Tahun Ajaran (Tutup Tahun Ajaran), bukan dari Leger.']);
+        }
         $settings = $school->settings ?? [];
-        foreach (['semester', 'year', 'principal_name', 'principal_nip', 'city'] as $k) {
+        if (in_array($d['semester'] ?? null, ['Gasal', 'Genap'], true)) {
+            $settings['semester'] = $d['semester'];
+        }
+        unset($settings['leger']['semester'], $settings['leger']['year']);
+        foreach (['principal_name', 'principal_nip', 'city'] as $k) {
             if (array_key_exists($k, $d)) {
                 data_set($settings, 'leger.'.$k, trim((string) $d[$k]));
             }
@@ -170,8 +178,11 @@ class LegerService
         $students = Student::query()->where('classroom_id', $c->id)->where('is_active', true)->orderBy('name')->get(['id', 'nis', 'nisn', 'name']);
         $entries = LegerEntry::query()->where('classroom_id', $c->id)->where('term', $term)->get()->keyBy('student_id');
         $tie = $this->tieIndexes($st['subjects']);
+        // Predikat dari menu Ekskul (guru koordinator) mengisi kolom ekstrakurikuler yang namanya sama, bila belum diisi wali kelas.
+        $eks = app(\App\Services\ExtracurricularService::class)->gradesFor($students->pluck('id'), $school->currentAcademicYear(), $school->currentSemester());
+        $exNames = array_map(fn ($n) => mb_strtolower(trim((string) $n)), $st['extracurriculars']);
 
-        $rows = $students->map(function (Student $s) use ($entries, $st, $tie) {
+        $rows = $students->map(function (Student $s) use ($entries, $st, $tie, $eks, $exNames) {
             $e = $entries->get($s->id);
             $scores = array_map(fn ($v) => $v === null || $v === '' ? null : (float) $v, array_pad(array_slice((array) ($e?->scores ?? []), 0, count($st['subjects'])), count($st['subjects']), null));
             $filled = array_values(array_filter($scores, fn ($v) => $v !== null));
@@ -184,7 +195,7 @@ class LegerService
                 'competencies' => array_map(fn ($sub, $j) => [
                     (string) ($e?->competencies[$j][0] ?? $sub['mastered']), (string) ($e?->competencies[$j][1] ?? $sub['needs']),
                 ], $st['subjects'], array_keys($st['subjects'])),
-                'extras' => array_map(fn ($j) => (string) ($e?->extras[$j] ?? ''), array_keys($st['extracurriculars'])),
+                'extras' => array_map(fn ($j) => (string) (($e?->extras[$j] ?? '') !== '' ? $e->extras[$j] : ($eks[$s->id][$exNames[$j]] ?? '')), array_keys($st['extracurriculars'])),
                 'absences' => array_map(fn ($j) => (int) ($e?->absences[$j] ?? 0), [0, 1, 2]),
             ];
         });

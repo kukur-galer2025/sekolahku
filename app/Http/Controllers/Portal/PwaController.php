@@ -31,7 +31,7 @@ class PwaController extends Controller
 
     public static function version(): string
     {
-        $files = ['pwa/app.js', 'pwa/pages.js', 'pwa/student.js', 'pwa/features.js', 'pwa/cbt.js', 'pwa/biodata.js', 'pwa/denah.js', 'pwa/denah-poster.js', 'pwa/library-viewer.js', 'pwa/daftar-nilai.js', 'pwa/kas.js', 'pwa/camera.js', 'pwa/app.css', 'css/portal.css', 'sw.js', 'pwa/ti.svg'];
+        $files = ['pwa/app.js', 'pwa/pages.js', 'pwa/student.js', 'pwa/features.js', 'pwa/cbt.js', 'pwa/biodata.js', 'pwa/denah.js', 'pwa/denah-poster.js', 'pwa/library-viewer.js', 'pwa/daftar-nilai.js', 'pwa/kas.js', 'pwa/ekskul.js', 'pwa/camera.js', 'pwa/app.css', 'css/portal.css', 'sw.js', 'pwa/ti.svg'];
 
         return substr(md5(implode('|', array_map(fn ($f) => @filemtime(public_path($f)) ?: 0, $files))), 0, 10);
     }
@@ -180,5 +180,25 @@ class PwaController extends Controller
         }
 
         return view('pwa.print-qr', ['school' => $school, 'cards' => $cards, 'gate' => $gate, 'dynamic' => $school->qrMode() === ClassQrCode::DYNAMIC]);
+    }
+
+    /** QR presensi ekskul (statis) siap cetak. Admin: semua ekskul aktif atau ?id=; guru: ekskul yang ia koordinatori. */
+    public function printEkskulQr(\App\Services\ExtracurricularService $svc): View
+    {
+        $u = request()->user();
+        $q = \App\Models\Extracurricular::query()->with('teacher:id,name')->where('status', 'aktif')->orderBy('name');
+        if ($id = request()->integer('id')) {
+            $q->whereKey($id);
+        }
+        if ($u->role === \App\Enums\Role::Teacher) {
+            $q->where('teacher_id', $u->teacher?->id ?? 0);
+        }
+        $cards = $q->get()->map(fn ($e) => [
+            'name' => $e->name, 'code' => $e->code, 'schedule' => $e->scheduleText(), 'location' => $e->location, 'teacher' => $e->teacher?->name,
+            'payload' => $p = $svc->qrPayload($e), 'svg' => $svc->qrSvg($p),
+        ]);
+        abort_if($cards->isEmpty(), 404, 'Tidak ada ekskul aktif untuk dicetak.');
+
+        return view('pwa.print-ekskul-qr', ['school' => $this->tenant->get(), 'cards' => $cards]);
     }
 }

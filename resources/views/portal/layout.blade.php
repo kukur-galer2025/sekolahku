@@ -11,8 +11,8 @@
     // Sidebar admin berkelompok — sama dengan ADMIN_MENU di public/pwa/app.js.
     // [href, label, ikon, pola rute aktif]; href '#x' = halaman aplikasi /admin#/x.
     $locked = \App\Support\Plan::locked($school->plan);
-    $academic = collect([['jurnal', 'Jurnal', 'notebook'], ['wali', 'Wali Kelas', 'presentation'], ['leger', 'Leger Rapor', 'chart-bar'],
-        ['cbt', 'CBT', 'device-desktop'], ['pembiasaan', 'Ekstrakurikuler', 'award'], ['library', 'MP-Library', 'book']])->reject(fn ($m) => in_array($m[0], $locked, true));
+    $academic = collect([['jurnal', 'Jurnal', 'notebook'], ['wali', 'Wali Kelas', 'presentation'], ['ekskul', 'Ekstrakurikuler', 'users-group'], ['leger', 'Leger Rapor', 'chart-bar'],
+        ['cbt', 'CBT', 'device-desktop'], ['library', 'MP-Library', 'book']])->reject(fn ($m) => in_array($m[0], $locked, true));
     $adminMenu = [
         [null, [['#dash', 'Dashboard', 'home', 'portal.dashboard'], ['#qr', 'Absensi Masuk Kelas', 'camera', null], ['#jadwal', 'Jadwal KBM', 'calendar-week', null], ['#info', 'Agenda', 'calendar-event', null]]],
         ['Data sekolah', [['#guru', 'Data Guru', 'chalkboard-teacher', 'portal.teachers'], ['#kartuguru', 'Kartu Login Guru', 'id-badge-2', 'portal.teachers'], ['#siswa', 'Data Siswa', 'users', 'portal.students'], [route('portal.classrooms'), 'Kelas & Rombel', 'building', 'portal.classrooms'], [route('portal.imports'), 'Impor Data', 'file-import', 'portal.imports']]],
@@ -33,7 +33,7 @@
 
         return $it;
     }, $g[1])))], $adminMenu);
-    $lockedN = count(array_intersect($locked, ['jurnal', 'wali', 'leger', 'cbt', 'pembiasaan', 'library']));
+    $lockedN = count(array_intersect($locked, ['jurnal', 'wali', 'ekskul', 'leger', 'cbt', 'library']));
     $logoUrl = app(\App\Tenancy\TenantFiles::class)->url($school->logo_path, 120);
     // Banner langganan untuk admin: ≤14 hari lagi berakhir, masa tenggang, atau diblokir.
     $billBanner = null;
@@ -57,8 +57,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>@yield('title') · {{ $school->name }} — MyPresence</title>
 <link rel="icon" href="/pwa/icons/admin-192.png">
-<link rel="stylesheet" href="{{ asset('css/portal.css') }}?v=33">
-<script @nonce>try{document.documentElement.dataset.theme=localStorage.getItem('mp_theme')||'vista'}catch(e){document.documentElement.dataset.theme='vista'}</script>
+<link rel="stylesheet" href="{{ asset('css/portal.css') }}?v=34">
+<script @nonce>try{document.documentElement.dataset.theme=localStorage.getItem('mp_theme')||'saas'}catch(e){document.documentElement.dataset.theme='saas'}</script>
 <script src="/js/csp-actions.js?v=1" defer></script></head>
 <body>
 @if ($imp = session(\App\Services\Platform\Impersonation::SESSION_KEY))

@@ -15,7 +15,17 @@ class ClassCashEntry extends Model
 
     public const OUT = ['kegiatan' => 'Kegiatan kelas', 'perlengkapan' => 'Perlengkapan', 'kebersihan' => 'Kebersihan', 'sosial' => 'Sosial / jenguk', 'lainnya' => 'Pengeluaran lain'];
 
-    protected $fillable = ['classroom_id', 'type', 'category', 'amount', 'date', 'description', 'student_id', 'proof_path', 'recorded_by', 'recorded_name'];
+    /** Saldo pindahan dari tahun ajaran lalu (dibuat otomatis saat Tutup Tahun Ajaran, tidak bisa dipilih bendahara). */
+    public const CARRY = 'saldo_awal';
+
+    protected $fillable = ['academic_year', 'classroom_id', 'type', 'category', 'amount', 'date', 'description', 'student_id', 'proof_path', 'recorded_by', 'recorded_name'];
+
+    protected static function booted(): void
+    {
+        static::creating(function (self $e) {
+            $e->academic_year ??= app(\App\Tenancy\TenantContext::class)->get()?->currentAcademicYear();
+        });
+    }
 
     protected function casts(): array
     {

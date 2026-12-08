@@ -167,4 +167,16 @@ class HardeningTest extends TestCase
             $this->assertSame(1, app(\App\Services\Library\LibraryProtection::class)->downloadsLeft($item, $user));
         });
     }
+
+    public function test_tampilan_tidak_memakai_skrip_yang_diblokir_csp(): void
+    {
+        $bad = [];
+        foreach (\Illuminate\Support\Facades\File::allFiles(resource_path('views')) as $file) {
+            // Atribut onclick/onsubmit selalu diblokir CSP; <script> inline wajib ber-@nonce.
+            if (preg_match('/<script>|\son(click|submit|change|input|load|error)="/', $file->getContents())) {
+                $bad[] = $file->getRelativePathname();
+            }
+        }
+        $this->assertSame([], $bad);
+    }
 }

@@ -32,7 +32,8 @@ class SchoolBackup
         'teacher_attendances', 'teacher_class_entries', 'habit_submissions', 'library_items', 'library_activity', 'library_access_logs',
         'duty_rosters', 'class_notes', 'class_cash_entries', 'class_cash_settings', 'assignment_files', 'leger_distributions', 'leger_entries', 'grade_books', 'grade_entries', 'cbt_banks', 'cbt_questions',
         'cbt_exams', 'cbt_exam_questions', 'cbt_exam_classes', 'cbt_attempts', 'cbt_answers', 'cbt_exam_logs',
-        'data_imports', 'data_exports', 'legal_acceptances', 'audit_logs', 'user_notifications', 'academic_year_closures',
+        'data_imports', 'data_exports', 'legal_acceptances', 'audit_logs', 'user_notifications', 'academic_year_closures', 'schedule_archives',
+        'extracurriculars', 'extracurricular_members', 'extracurricular_sessions', 'extracurricular_attendances', 'extracurricular_evaluations',
     ];
 
     /**

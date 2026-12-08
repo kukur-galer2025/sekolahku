@@ -108,6 +108,9 @@ Route::middleware(['role:admin', 'admin.verified'])->group(function () {
     Route::post('tahun-ajaran/tutup', [\App\Http\Controllers\Portal\LifecycleController::class, 'close'])->middleware('throttle:5,1')->name('portal.year.close');
     Route::post('tahun-ajaran/{academicYearClosure}/batal', [\App\Http\Controllers\Portal\LifecycleController::class, 'undo'])->whereNumber('academicYearClosure')->middleware('throttle:5,1')->name('portal.year.undo');
     Route::post('data-siswa/pindahan', [\App\Http\Controllers\Portal\LifecycleController::class, 'transferIn'])->middleware('throttle:30,1')->name('portal.students.transfer');
+    Route::post('tahun-ajaran/periode', [\App\Http\Controllers\Portal\LifecycleController::class, 'period'])->middleware('throttle:10,1')->name('portal.year.period');
+    Route::get('tahun-ajaran/arsip/{year}', [\App\Http\Controllers\Portal\LifecycleController::class, 'archive'])->where('year', '\d{4}-\d{4}')->name('portal.year.archive');
+    Route::get('tahun-ajaran/arsip/{year}/jadwal.csv', [\App\Http\Controllers\Portal\LifecycleController::class, 'archivedSchedule'])->where('year', '\d{4}-\d{4}')->name('portal.year.archive.schedule');
     Route::get('tahun-ajaran/{academicYearClosure}/unduh', [\App\Http\Controllers\Portal\LifecycleController::class, 'exportClosure'])->whereNumber('academicYearClosure')->name('portal.year.export');
     Route::post('data-siswa/{student}/keluar', [\App\Http\Controllers\Portal\LifecycleController::class, 'studentExit'])->whereNumber('student')->name('portal.students.exit');
     Route::post('data-siswa/{student}/aktifkan', [\App\Http\Controllers\Portal\LifecycleController::class, 'studentReactivate'])->whereNumber('student')->name('portal.students.reactivate');
@@ -383,3 +386,56 @@ Route::middleware('role:admin,teacher,student')->get('biodata/cetak', [\App\Http
 Route::middleware('role:admin,teacher')->get('kartu-login/{key}', [\App\Http\Controllers\Api\LoginCardController::class, 'show'])->where('key', '[A-Za-z0-9]{40}')->name('pwa.login-cards');
 // Rapor siap cetak dari leger (wali kelas ini atau admin).
 Route::middleware('role:admin,teacher')->get('rapor/{classroom}', \App\Http\Controllers\Portal\RaporController::class)->whereNumber('classroom')->name('pwa.rapor');
+
+/*
+| Ekstrakurikuler (menu "Ekskul"). Hak akses rinci dicek di ExtracurricularController/Service:
+| admin = semua; guru = ekskul yang ia koordinatori; siswa = anggota (pengurus berizin boleh mencatat).
+*/
+Route::prefix('api')->group(function () {
+    $X = \App\Http\Controllers\Api\ExtracurricularController::class;
+    Route::middleware('role:admin,teacher,student')->group(function () use ($X) {
+        Route::get('ekskul', [$X, 'index']);
+        Route::get('ekskul/{ekskul}', [$X, 'show'])->whereNumber('ekskul');
+        Route::get('ekskul/sessions/{session}', [$X, 'session'])->whereNumber('session');
+        Route::post('ekskul/{ekskul}/sessions', [$X, 'openSession'])->whereNumber('ekskul')->middleware('throttle:30,1');
+        Route::put('ekskul/sessions/{session}', [$X, 'updateSession'])->whereNumber('session')->middleware('throttle:60,1');
+        Route::post('ekskul/sessions/{session}/journal', [$X, 'updateSession'])->whereNumber('session')->middleware('throttle:60,1'); // multipart (foto)
+        Route::put('ekskul/sessions/{session}/attendance', [$X, 'saveAttendance'])->whereNumber('session')->middleware('throttle:120,1');
+        Route::post('ekskul/sessions/{session}/close', [$X, 'closeSession'])->whereNumber('session');
+    });
+    Route::middleware('role:student')->group(function () use ($X) {
+        Route::get('ekskul-mine', [$X, 'mine']);
+        Route::post('ekskul-scan', [$X, 'scan'])->middleware('throttle:20,1');
+        Route::get('ekskul-catalog', [$X, 'catalog']);
+        Route::post('ekskul/{ekskul}/register', [$X, 'register'])->whereNumber('ekskul')->middleware('throttle:20,1');
+        Route::delete('ekskul/{ekskul}/register', [$X, 'cancelRegistration'])->whereNumber('ekskul');
+    });
+    Route::middleware('role:admin,teacher')->group(function () use ($X) {
+        Route::get('ekskul/{ekskul}/candidates', [$X, 'candidates'])->whereNumber('ekskul');
+        Route::post('ekskul/{ekskul}/members', [$X, 'addMembers'])->whereNumber('ekskul')->middleware('throttle:60,1');
+        Route::post('ekskul/{ekskul}/members/copy', [$X, 'copyMembers'])->whereNumber('ekskul')->middleware('throttle:10,1');
+        Route::put('ekskul/{ekskul}/members/{member}', [$X, 'updateMember'])->whereNumber(['ekskul', 'member']);
+        Route::delete('ekskul/{ekskul}/members/{member}', [$X, 'removeMember'])->whereNumber(['ekskul', 'member']);
+        Route::post('ekskul/{ekskul}/members/{member}/approve', [$X, 'approve'])->whereNumber(['ekskul', 'member']);
+        Route::post('ekskul/{ekskul}/members/{member}/reject', [$X, 'reject'])->whereNumber(['ekskul', 'member']);
+        Route::get('ekskul/{ekskul}/qr.svg', [$X, 'qrSvg'])->whereNumber('ekskul');
+        Route::post('ekskul/{ekskul}/qr/rotate', [$X, 'rotateQr'])->whereNumber('ekskul');
+        Route::put('ekskul/{ekskul}/evaluation', [$X, 'saveEvaluation'])->whereNumber('ekskul');
+        Route::get('ekskul/{ekskul}/export', [$X, 'export'])->whereNumber('ekskul');
+        Route::post('ekskul/sessions/{session}/reopen', [$X, 'reopenSession'])->whereNumber('session');
+        Route::post('ekskul/sessions/{session}/validate', [$X, 'validateSession'])->whereNumber('session');
+        Route::delete('ekskul/sessions/{session}/validate', [$X, 'unvalidateSession'])->whereNumber('session');
+        Route::delete('ekskul/sessions/{session}', [$X, 'destroySession'])->whereNumber('session');
+    });
+    Route::middleware(['role:admin', 'admin.verified'])->group(function () use ($X) {
+        Route::get('ekskul-overview', [$X, 'overview']);
+        Route::get('ekskul-journals', [$X, 'journals']);
+        Route::get('ekskul-journals/export', [$X, 'journalsExport']);
+        Route::post('ekskul', [$X, 'store'])->middleware('throttle:60,1');
+        Route::post('ekskul-import', [$X, 'import'])->middleware('throttle:10,1');
+        Route::put('ekskul/{ekskul}', [$X, 'update'])->whereNumber('ekskul');
+        Route::delete('ekskul/{ekskul}', [$X, 'destroy'])->whereNumber('ekskul');
+    });
+});
+// QR presensi ekskul siap cetak: semua ekskul (admin) atau satu ekskul (?id=, guru koordinatornya).
+Route::middleware('role:admin,teacher')->get('ekskul/cetak-qr', [\App\Http\Controllers\Portal\PwaController::class, 'printEkskulQr'])->name('pwa.ekskul-qr');

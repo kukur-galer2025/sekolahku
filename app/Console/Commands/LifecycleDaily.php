@@ -60,8 +60,17 @@ class LifecycleDaily extends Command
         $today = $school->localNow()->startOfDay();
         $dry = (bool) $this->option('dry-run');
 
-        // 1) Pengingat tutup tahun ajaran
-        if ($today->month === 6 && in_array($today->day, [1, 15], true)
+        // 1) Pengingat tutup tahun ajaran (30 & 15 hari sebelum akhir tahun ajaran; bawaan 1 & 16 Juni)
+        [$yStart, $yEnd] = $school->academicYearRange($school->currentAcademicYear());
+        $toEnd = (int) round($today->diffInDays(Carbon::parse($yEnd, $today->timezone)->startOfDay(), false));
+        $genapAt = Carbon::parse($yStart, $today->timezone)->startOfDay()->addMonths(6);
+        $sinceGenap = (int) round($genapAt->diffInDays($today, false));
+        if (in_array($sinceGenap, [0, 7], true) && $school->currentSemester() === 'Gasal') {
+            $this->line("{$school->subdomain}: pengingat mulai semester genap");
+            $dry || $notifier->send($this->admins(), 'term_reminder', 'Saatnya mulai Semester Genap '.$school->currentAcademicYear(),
+                'Periode masih Gasal. Tekan "Mulai semester Genap" di menu Tahun Ajaran agar Leger, Daftar Nilai, dan CBT pindah periode.', '/tahun-ajaran');
+        }
+        if (in_array($toEnd, [30, 15], true)
             && ! AcademicYearClosure::query()->where('from_year', $school->currentAcademicYear())->whereNull('undone_at')->exists()) {
             $this->line("{$school->subdomain}: pengingat tutup tahun ajaran");
             $dry || $notifier->send($this->admins(), 'year_reminder', 'Saatnya Tutup Tahun Ajaran '.$school->currentAcademicYear(),

@@ -70,7 +70,7 @@ class ClassCashController extends Controller
         $assertFunds(); // cek awal sebelum bukti diunggah
 
         $proof = ! empty($d['proof']) ? $upload->store($d['proof'], 'kas/'.$c->id, 2 * 1024 * 1024, 1600)['path'] : null;
-        $base = ['classroom_id' => $c->id, 'type' => $d['type'], 'category' => $d['category'], 'amount' => $d['amount'], 'date' => $d['date'],
+        $base = ['classroom_id' => $c->id, 'academic_year' => $this->year(), 'type' => $d['type'], 'category' => $d['category'], 'amount' => $d['amount'], 'date' => $d['date'],
             'description' => $d['description'] ?? null, 'proof_path' => $proof, 'recorded_by' => $request->user()->id, 'recorded_name' => $me->name];
         if ($ids) {
             foreach ($members as $m) {
@@ -102,6 +102,8 @@ class ClassCashController extends Controller
         [$c, $me] = $this->classroom($request);
         $this->assertTreasurer($me);
         abort_unless($entry->classroom_id === $c->id, 404);
+        abort_unless($entry->academic_year === $this->year(), 422, 'Catatan tahun ajaran lalu sudah diarsipkan dan tidak bisa dihapus.');
+        abort_if($entry->category === ClassCashEntry::CARRY, 422, 'Saldo pindahan tahun lalu tidak bisa dihapus dari sini.');
         abort_if($entry->created_at->lt(now()->subDays(30)), 422, 'Catatan lebih dari 30 hari tidak bisa dihapus. Catat koreksi sebagai transaksi baru.');
         if ($entry->type === 'masuk' && $this->balance($c) - $entry->amount < 0) {
             abort(422, 'Menghapus pemasukan ini membuat saldo minus. Hapus pengeluaran terkait dulu.');
@@ -129,14 +131,14 @@ class ClassCashController extends Controller
     {
         [$c] = $this->classroom($request);
         $tz = $this->tz();
-        $rows = ClassCashEntry::query()->where('classroom_id', $c->id)->with('student:id,name')->orderBy('date')->orderBy('id')->get();
+        $rows = $this->q($c)->with('student:id,name')->orderBy('date')->orderBy('id')->get();
         $tmp = tempnam(sys_get_temp_dir(), 'kas').'.xlsx';
         $w = new \OpenSpout\Writer\XLSX\Writer;
         $w->openToFile($tmp);
         $bold = (new \OpenSpout\Common\Entity\Style\Style)->setFontBold();
         $row = fn (array $v, $s = null) => $w->addRow(\OpenSpout\Common\Entity\Row::fromValues($v, $s));
         $row(['KAS KELAS '.mb_strtoupper($c->name)], $bold);
-        $row(['Dicetak '.now($tz)->locale('id')->translatedFormat('j F Y H:i')]);
+        $row(['Tahun ajaran '.$this->year().' · dicetak '.now($tz)->locale('id')->translatedFormat('j F Y H:i')]);
         $row([]);
         $row(['Tanggal', 'Jenis', 'Kategori', 'Keterangan', 'Siswa', 'Masuk', 'Keluar', 'Saldo', 'Dicatat oleh'], $bold);
         $saldo = 0;
@@ -175,9 +177,20 @@ class ClassCashController extends Controller
         abort_unless($me && in_array($me->class_role, self::TREASURERS, true), 403, 'Hanya bendahara kelas yang mencatat kas. Bendahara dipilih wali kelas di Struktur Kelas.');
     }
 
+    /** Kas per tahun ajaran: buku kas tahun lalu diarsipkan saat Tutup Tahun Ajaran (saldo bisa dipindah ke kelas baru). */
+    private function year(): string
+    {
+        return $this->tenant->get()->currentAcademicYear();
+    }
+
+    private function q(Classroom $c)
+    {
+        return ClassCashEntry::query()->where('classroom_id', $c->id)->where('academic_year', $this->year());
+    }
+
     private function balance(Classroom $c): int
     {
-        $q = ClassCashEntry::query()->where('classroom_id', $c->id);
+        $q = $this->q($c);
 
         return (int) (clone $q)->where('type', 'masuk')->sum('amount') - (int) (clone $q)->where('type', 'keluar')->sum('amount');
     }
@@ -204,6 +217,10 @@ class ClassCashController extends Controller
 
     private function catLabel(ClassCashEntry $e): string
     {
+        if ($e->category === ClassCashEntry::CARRY) {
+            return $e->type === 'masuk' ? 'Saldo tahun lalu' : 'Kekurangan tahun lalu';
+        }
+
         return ($e->type === 'keluar' ? ClassCashEntry::OUT : ClassCashEntry::IN)[$e->category] ?? $e->category;
     }
 
@@ -214,16 +231,17 @@ class ClassCashController extends Controller
         $per = $set?->dues_period ?? 'minggu';
         [$from, $to, $label] = $this->period($per);
         $students = Student::query()->where('classroom_id', $c->id)->where('is_active', true)->orderBy('name')->get(['id', 'name', 'class_role']);
-        $paid = ClassCashEntry::query()->where('classroom_id', $c->id)->where('type', 'masuk')->where('category', 'iuran')
+        $paid = $this->q($c)->where('type', 'masuk')->where('category', 'iuran')
             ->whereBetween('date', [$from, $to])->selectRaw('student_id, sum(amount) s')->groupBy('student_id')->pluck('s', 'student_id');
-        $total = ClassCashEntry::query()->where('classroom_id', $c->id)->where('type', 'masuk')->where('category', 'iuran')->selectRaw('student_id, sum(amount) s')->groupBy('student_id')->pluck('s', 'student_id');
+        $total = $this->q($c)->where('type', 'masuk')->where('category', 'iuran')->selectRaw('student_id, sum(amount) s')->groupBy('student_id')->pluck('s', 'student_id');
         $month = [now($this->tz())->startOfMonth()->toDateString(), now($this->tz())->endOfMonth()->toDateString()];
-        $mq = ClassCashEntry::query()->where('classroom_id', $c->id)->whereBetween('date', $month);
-        $entries = ClassCashEntry::query()->where('classroom_id', $c->id)->with('student:id,name')->orderByDesc('date')->orderByDesc('id')->limit(300)->get();
+        $mq = $this->q($c)->whereBetween('date', $month);
+        $entries = $this->q($c)->with('student:id,name')->orderByDesc('date')->orderByDesc('id')->limit(300)->get();
         $treasurer = $me && in_array($me->class_role, self::TREASURERS, true);
         $c->loadMissing('homeroomTeacher');
 
         return [
+            'academic_year' => $this->year(),
             'classroom' => $c->only(['id', 'name']), 'homeroom' => $c->homeroomTeacher?->name,
             'can_edit' => $treasurer, 'is_student' => (bool) $me, 'me' => $me?->id,
             'treasurers' => $students->filter(fn ($s) => in_array($s->class_role, self::TREASURERS, true))->sortBy('class_role')->pluck('name')->values(),
@@ -237,7 +255,7 @@ class ClassCashController extends Controller
             'entries' => $entries->map(fn ($e) => ['id' => $e->id, 'type' => $e->type, 'category' => $e->category, 'category_label' => $this->catLabel($e),
                 'amount' => $e->amount, 'date' => $e->date->format('Y-m-d'), 'description' => $e->description, 'student' => $e->student?->name,
                 'proof_url' => $e->proof_path ? $this->files->url($e->proof_path, 30) : null, 'by' => $e->recorded_name,
-                'can_delete' => $treasurer && $e->created_at->gte(now()->subDays(30))])->values(),
+                'can_delete' => $treasurer && $e->category !== ClassCashEntry::CARRY && $e->created_at->gte(now()->subDays(30))])->values(),
             'today' => $this->today(),
         ];
     }

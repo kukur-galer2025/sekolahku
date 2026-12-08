@@ -4,7 +4,10 @@ namespace App\Services\Lifecycle;
 
 use App\Enums\Role;
 use App\Models\AcademicYearClosure;
+use App\Models\ClassCashEntry;
 use App\Models\Classroom;
+use App\Models\Schedule;
+use App\Models\ScheduleArchive;
 use App\Models\School;
 use App\Models\Student;
 use App\Models\StudentEnrollment;
@@ -20,12 +23,40 @@ use Illuminate\Validation\ValidationException;
  * Tutup Tahun Ajaran: naik kelas, tinggal kelas, dan kelulusan dalam satu langkah.
  * Kelas tidak dipindah atau diganti nama; yang pindah adalah siswanya (7A → 8A, 9A → lulus).
  * Riwayat tahun lama dikunci di student_enrollments; salinan disimpan agar bisa dibatalkan 7 hari.
+ *
+ * Opsi (semua bisa dibatalkan bersama penutupannya):
+ *  - roles     : reset | keep   — jabatan pengurus kelas (ketua, bendahara, …) dikosongkan.
+ *  - homeroom  : tetap | ikut   — wali kelas tetap di kelasnya, atau ikut naik bersama siswanya.
+ *  - schedules : tetap | arsip  — jadwal KBM dipakai lagi, atau disimpan ke arsip lalu dikosongkan untuk diimpor ulang.
+ *  - cash      : bawa | arsip   — saldo kas kelas dipindah ke kelas baru siswanya, atau buku kas mulai dari nol.
+ * Periode ikut berganti: tahun ajaran baru, semester Gasal.
  */
 class YearClosure
 {
+    /** Jarak minimal antara dua penutupan berturut-turut (cegah siswa naik dua tingkat karena tutup ganda). */
+    public const MIN_MONTHS_BETWEEN = 6;
+
     public const LULUS = 'lulus';
 
     public const TETAP = 'tetap';
+
+    public const OPTIONS = [
+        'roles' => ['reset', 'keep'],
+        'homeroom' => ['tetap', 'ikut'],
+        'schedules' => ['tetap', 'arsip'],
+        'cash' => ['bawa', 'arsip'],
+    ];
+
+    /** @return array{roles:string,homeroom:string,schedules:string,cash:string} */
+    public static function options(array $in = []): array
+    {
+        $out = [];
+        foreach (self::OPTIONS as $k => $allowed) {
+            $out[$k] = in_array($in[$k] ?? null, $allowed, true) ? $in[$k] : $allowed[0];
+        }
+
+        return $out;
+    }
 
     public function __construct(private AuditLogger $audit, private Notifier $notifier) {}
 
@@ -71,32 +102,6 @@ class YearClosure
         return $map;
     }
 
-    /** Data untuk halaman: kelas, jumlah siswa aktif, tujuan bawaan, daftar siswa (untuk centang tinggal kelas). */
-    public function preview(School $school): array
-    {
-        $students = $this->activeStudents()->groupBy('classroom_id');
-        $map = $this->defaultMapping($school);
-        $from = $school->currentAcademicYear();
-
-        $blocked = $this->blockedReason($from);
-
-        return [
-            'from' => $from,
-            'to' => self::nextYear($from),
-            'already' => $blocked !== null,
-            'already_message' => $blocked,
-            'classes' => $this->classrooms($school)->map(fn (Classroom $c) => [
-                'id' => $c->id, 'name' => $c->name, 'grade' => $c->grade,
-                'target' => $map[$c->id] ?? self::TETAP,
-                'students' => ($students[$c->id] ?? collect())->map(fn ($s) => ['id' => $s->id, 'name' => $s->name, 'nis' => $s->nis])->values()->all(),
-            ])->all(),
-            'unassigned' => ($students[''] ?? collect())->count(),
-        ];
-    }
-
-    /** Jarak minimal antara dua penutupan berturut-turut (cegah siswa naik dua tingkat karena tutup ganda). */
-    public const MIN_MONTHS_BETWEEN = 6;
-
     /** Alasan tahun ajaran $from belum boleh ditutup, atau null bila boleh. */
     public function blockedReason(string $from): ?string
     {
@@ -115,17 +120,58 @@ class YearClosure
         return null;
     }
 
+    /** @return array<int, array{name:string,in:int,out:int,balance:int}> saldo kas per kelas untuk satu tahun ajaran */
+    public function balances(string $year): array
+    {
+        $names = Classroom::query()->pluck('name', 'id');
+        $out = [];
+        foreach (ClassCashEntry::query()->where('academic_year', $year)->selectRaw('classroom_id, type, sum(amount) s')->groupBy('classroom_id', 'type')->get() as $r) {
+            $out[$r->classroom_id] ??= ['name' => (string) ($names[$r->classroom_id] ?? '?'), 'in' => 0, 'out' => 0, 'balance' => 0];
+            $out[$r->classroom_id][$r->type === 'masuk' ? 'in' : 'out'] += (int) $r->s;
+        }
+        foreach ($out as &$b) {
+            $b['balance'] = $b['in'] - $b['out'];
+        }
+
+        return $out;
+    }
+
+    /** Data untuk halaman: kelas, jumlah siswa aktif, tujuan bawaan, daftar siswa (untuk centang tinggal kelas). */
+    public function preview(School $school): array
+    {
+        $students = $this->activeStudents()->groupBy('classroom_id');
+        $map = $this->defaultMapping($school);
+        $from = $school->currentAcademicYear();
+
+        return [
+            'from' => $from,
+            'to' => self::nextYear($from),
+            'already' => ($blocked = $this->blockedReason($from)) !== null,
+            'already_message' => $blocked,
+            'classes' => $this->classrooms($school)->map(fn (Classroom $c) => [
+                'id' => $c->id, 'name' => $c->name, 'grade' => $c->grade,
+                'target' => $map[$c->id] ?? self::TETAP,
+                'students' => ($students[$c->id] ?? collect())->map(fn ($s) => ['id' => $s->id, 'name' => $s->name, 'nis' => $s->nis])->values()->all(),
+            ])->all(),
+            'unassigned' => ($students[''] ?? collect())->count(),
+            'schedules' => Schedule::query()->count(),
+            'cash' => $this->balances($from),
+            'roles' => Student::query()->where('is_active', true)->whereNotNull('class_role')->where('class_role', '!=', '')->count(),
+        ];
+    }
+
     private function activeStudents(): Collection
     {
-        return Student::query()->where('is_active', true)->where('status', 'aktif')->orderBy('name')->get(['id', 'user_id', 'classroom_id', 'name', 'nis', 'status', 'is_active', 'left_at', 'left_reason']);
+        return Student::query()->where('is_active', true)->where('status', 'aktif')->orderBy('name')->get(['id', 'user_id', 'classroom_id', 'name', 'nis', 'status', 'is_active', 'left_at', 'left_reason', 'class_role']);
     }
 
     /**
      * @param  array<int|string, int|string>  $mapping  classroom_id → classroom_id | 'lulus' | 'tetap'
      * @param  list<int>  $repeaters  siswa tinggal kelas (tetap di kelasnya, tidak lulus)
      */
-    public function execute(School $school, array $mapping, array $repeaters, User $by): AcademicYearClosure
+    public function execute(School $school, array $mapping, array $repeaters, User $by, array $options = []): AcademicYearClosure
     {
+        $opt = self::options($options);
         $from = $school->currentAcademicYear();
         $to = self::nextYear($from);
         if ($reason = $this->blockedReason($from)) {
@@ -146,15 +192,17 @@ class YearClosure
         }
         $repeaters = array_flip(array_map('intval', $repeaters));
 
-        $closure = DB::transaction(function () use ($school, $from, $to, $classes, $targets, $repeaters, $by) {
-            $snapshot = ['academic_year' => $school->setting('academic_year'), 'students' => [], 'from_status' => []];
+        $closure = DB::transaction(function () use ($school, $from, $to, $classes, $targets, $repeaters, $by, $opt) {
+            $snapshot = ['academic_year' => $school->setting('academic_year'), 'semester' => $school->setting('semester'), 'options' => $opt,
+                'students' => [], 'from_status' => [], 'homerooms' => $classes->map(fn ($c) => $c->homeroom_teacher_id)->all(), 'carry_ids' => []];
+            $balances = $this->balances($from);
             $sum = ['naik' => 0, 'tinggal' => 0, 'lulus' => 0, 'tetap' => 0];
             $graduates = [];
 
             $fromRows = StudentEnrollment::query()->where('academic_year', $from)->get()->keyBy('student_id');
 
             foreach ($this->activeStudents() as $s) {
-                $snapshot['students'][] = $s->only(['id', 'classroom_id', 'status', 'is_active']) + ['left_at' => $s->left_at?->toDateString(), 'left_reason' => $s->left_reason];
+                $snapshot['students'][] = $s->only(['id', 'classroom_id', 'status', 'is_active', 'class_role']) + ['left_at' => $s->left_at?->toDateString(), 'left_reason' => $s->left_reason];
                 $snapshot['from_status'][$s->id] = $fromRows[$s->id]->status ?? null;
                 $cur = $s->classroom_id ? $classes[$s->classroom_id] ?? null : null;
                 $t = $cur ? $targets[$cur->id] : self::TETAP;
@@ -176,23 +224,74 @@ class YearClosure
                 ]);
 
                 if ($kind === 'lulus') {
-                    $s->forceFill(['status' => 'lulus', 'is_active' => false, 'left_at' => $school->localNow()->toDateString(), 'left_reason' => "Lulus tahun ajaran {$from}", 'classroom_id' => null])->saveQuietly();
+                    $s->forceFill(['status' => 'lulus', 'is_active' => false, 'left_at' => $school->localNow()->toDateString(), 'left_reason' => "Lulus tahun ajaran {$from}", 'classroom_id' => null, 'class_role' => null])->saveQuietly();
                     $graduates[] = $s->user_id;
 
                     continue;
                 }
 
-                $s->forceFill(['classroom_id' => $dest?->id])->saveQuietly();
+                $s->forceFill(['classroom_id' => $dest?->id] + ($opt['roles'] === 'reset' ? ['class_role' => null] : []))->saveQuietly();
                 StudentEnrollment::query()->updateOrCreate(['student_id' => $s->id, 'academic_year' => $to], [
                     'classroom_id' => $dest?->id, 'classroom_name' => $dest?->name, 'grade' => $dest?->grade, 'status' => 'aktif',
                 ]);
             }
 
-            $school->forceFill(['settings' => array_replace($school->settings ?? [], ['academic_year' => $to])])->save();
+            // Wali kelas ikut naik: kelas tujuan mendapat wali kelas asal siswanya; kelas yang tidak menerima siswa dikosongkan.
+            if ($opt['homeroom'] === 'ikut') {
+                $incoming = [];
+                foreach ($targets as $src => $t) {
+                    $incoming[$t === self::TETAP ? $src : $t][] = $src;
+                }
+                foreach ($classes as $id => $c) {
+                    $srcs = array_values(array_filter($incoming[$id] ?? [], 'is_int'));
+                    $new = count($srcs) === 1 ? $snapshot['homerooms'][$srcs[0]] : (count($srcs) > 1 ? $c->homeroom_teacher_id : null);
+                    if ($new !== $c->homeroom_teacher_id) {
+                        $c->forceFill(['homeroom_teacher_id' => $new])->saveQuietly();
+                    }
+                }
+            }
 
-            return [AcademicYearClosure::query()->create([
-                'from_year' => $from, 'to_year' => $to, 'summary' => $sum, 'snapshot' => $snapshot, 'created_by' => $by->id,
-            ]), $graduates];
+            // Kas: saldo tahun lalu dipindah ke kelas baru siswanya (kelas lulus: diarsipkan).
+            $cash = ['moved' => 0, 'archived' => 0];
+            foreach ($balances as $cid => $bal) {
+                $t = $targets[$cid] ?? self::TETAP;
+                $dest = $t === self::TETAP ? $cid : ($t === self::LULUS ? null : $t);
+                if ($opt['cash'] !== 'bawa' || ! $dest || $bal['balance'] === 0) {
+                    $cash['archived'] += $bal['balance'];
+
+                    continue;
+                }
+                $e = ClassCashEntry::query()->create([
+                    'academic_year' => $to, 'classroom_id' => $dest, 'type' => $bal['balance'] > 0 ? 'masuk' : 'keluar', 'category' => ClassCashEntry::CARRY,
+                    'amount' => abs($bal['balance']), 'date' => $school->localNow()->toDateString(),
+                    'description' => "Saldo kas {$bal['name']} tahun ajaran {$from}", 'recorded_by' => $by->id, 'recorded_name' => 'Tutup Tahun Ajaran',
+                ]);
+                $snapshot['carry_ids'][] = $e->id;
+                $cash['moved'] += $bal['balance'];
+            }
+
+            $settings = array_replace($school->settings ?? [], ['academic_year' => $to, 'semester' => 'Gasal']);
+            unset($settings['leger']['semester'], $settings['leger']['year']);
+            $school->forceFill(['settings' => $settings])->save();
+
+            $record = AcademicYearClosure::query()->create([
+                'from_year' => $from, 'to_year' => $to, 'summary' => $sum + ['options' => $opt, 'cash' => $cash], 'snapshot' => $snapshot, 'created_by' => $by->id,
+            ]);
+
+            // Jadwal: simpan ke arsip lalu kosongkan (siap impor jadwal tahun baru).
+            if ($opt['schedules'] === 'arsip') {
+                $rows = Schedule::query()->with(['classroom:id,name', 'teacher:id,name'])->orderBy('classroom_id')->orderBy('day')->orderBy('period_start')->get();
+                if ($rows->isNotEmpty()) {
+                    ScheduleArchive::query()->create([
+                        'academic_year' => $from, 'academic_year_closure_id' => $record->id, 'count' => $rows->count(),
+                        'rows' => $rows->map(fn ($r) => $r->only(['id', 'classroom_id', 'teacher_id', 'subject', 'day', 'period_start', 'period_count'])
+                            + ['classroom' => $r->classroom?->name, 'teacher' => $r->teacher?->name])->values()->all(),
+                    ]);
+                    Schedule::query()->whereIn('id', $rows->pluck('id'))->delete();
+                }
+            }
+
+            return [$record, $graduates];
         });
         [$record, $graduates] = $closure;
 
@@ -235,11 +334,49 @@ class YearClosure
             }
             StudentEnrollment::query()->whereIn('student_id', $ids)->where('academic_year', $c->to_year)->delete();
 
+            // Jabatan pengurus kelas, wali kelas, saldo pindahan, dan jadwal kembali seperti sebelum ditutup.
+            foreach ($snap['students'] as $row) {
+                if (array_key_exists('class_role', $row) && isset($students[$row['id']])) {
+                    $students[$row['id']]->forceFill(['class_role' => $row['class_role']])->saveQuietly();
+                }
+            }
+            if (($snap['options']['homeroom'] ?? 'tetap') === 'ikut') {
+                foreach (Classroom::query()->get() as $cl) {
+                    $prev = $snap['homerooms'][$cl->id] ?? $snap['homerooms'][(string) $cl->id] ?? null;
+                    if (array_key_exists($cl->id, $snap['homerooms']) || array_key_exists((string) $cl->id, $snap['homerooms'])) {
+                        $cl->forceFill(['homeroom_teacher_id' => $prev])->saveQuietly();
+                    }
+                }
+            }
+            if (! empty($snap['carry_ids'])) {
+                ClassCashEntry::query()->whereIn('id', $snap['carry_ids'])->delete();
+            }
+            $archive = ScheduleArchive::query()->where('academic_year_closure_id', $c->id)->first();
+            if ($archive) {
+                Schedule::query()->delete(); // jadwal yang sempat diimpor untuk tahun baru diganti jadwal lama
+                foreach ($archive->rows ?: [] as $r) {
+                    $sch = new Schedule(['classroom_id' => $r['classroom_id'], 'teacher_id' => $r['teacher_id'], 'subject' => $r['subject'],
+                        'day' => $r['day'], 'period_start' => $r['period_start'], 'period_count' => $r['period_count']]);
+                    if (Classroom::query()->whereKey($r['classroom_id'])->exists()) {
+                        $sch->teacher_id = \App\Models\Teacher::query()->whereKey($r['teacher_id'])->exists() ? $r['teacher_id'] : null;
+                        $sch->save();
+                    }
+                }
+                $archive->delete();
+            }
+
             $settings = $school->settings ?? [];
             if ($snap['academic_year'] === null || $snap['academic_year'] === '') {
                 unset($settings['academic_year']);
             } else {
                 $settings['academic_year'] = $snap['academic_year'];
+            }
+            if (array_key_exists('semester', $snap)) {
+                if (in_array($snap['semester'], ['Gasal', 'Genap'], true)) {
+                    $settings['semester'] = $snap['semester'];
+                } else {
+                    unset($settings['semester']);
+                }
             }
             $school->forceFill(['settings' => $settings])->save();
             $c->forceFill(['undone_at' => now()])->save();

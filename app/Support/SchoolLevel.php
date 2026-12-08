@@ -89,11 +89,18 @@ class SchoolLevel
     }
 
     /** Tahun ajaran pada tanggal tertentu: Juli–Desember 2026 → 2026/2027, Januari–Juni 2027 → 2026/2027. */
-    public static function academicYear(\DateTimeInterface $date): string
+    /** Tahun ajaran untuk tanggal tertentu. $yearStart = "MM-DD" awal tahun ajaran (bawaan 1 Juli). */
+    public static function academicYear(\DateTimeInterface $date, string $yearStart = '07-01'): string
     {
         $y = (int) $date->format('Y');
-        $start = (int) $date->format('n') >= 7 ? $y : $y - 1;
+        $start = $date->format('m-d') >= (self::validYearStart($yearStart) ? $yearStart : '07-01') ? $y : $y - 1;
 
         return $start.'/'.($start + 1);
+    }
+
+    /** "MM-DD" yang sah sebagai awal tahun ajaran (tanggal 1–28 agar aman di semua bulan). */
+    public static function validYearStart(string $v): bool
+    {
+        return (bool) preg_match('/^(0[1-9]|1[0-2])-(0[1-9]|1\d|2[0-8])$/', $v);
     }
 }

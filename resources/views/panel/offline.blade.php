@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id" data-portal="panel"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<html lang="id" data-portal="panel" data-theme="saas"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Offline · Panel Parama Tech</title>
 @include('panel.pwa-head')
 <style>

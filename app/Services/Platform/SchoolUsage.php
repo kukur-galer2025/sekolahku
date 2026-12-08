@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Storage;
 class SchoolUsage
 {
     /** Tabel yang dihitung untuk "ukuran data" (jumlah baris). */
-    private const TABLES = ['users', 'students', 'student_profiles', 'student_enrollments', 'teachers', 'classrooms', 'schedules', 'attendances', 'lesson_periods', 'journals', 'assignments', 'agenda_pages', 'announcements', 'data_imports', 'user_devices', 'audit_logs', 'data_exports', 'legal_acceptances', 'teacher_attendances', 'teacher_class_entries', 'habit_submissions', 'library_items', 'library_access_logs', 'duty_rosters', 'class_notes', 'assignment_files', 'leger_entries', 'grade_entries', 'class_cash_entries', 'cbt_questions', 'cbt_answers', 'school_rooms'];
+    private const TABLES = ['users', 'students', 'student_profiles', 'student_enrollments', 'teachers', 'classrooms', 'schedules', 'attendances', 'lesson_periods', 'journals', 'assignments', 'agenda_pages', 'announcements', 'data_imports', 'user_devices', 'audit_logs', 'data_exports', 'legal_acceptances', 'teacher_attendances', 'teacher_class_entries', 'habit_submissions', 'library_items', 'library_access_logs', 'duty_rosters', 'class_notes', 'assignment_files', 'leger_entries', 'grade_entries', 'class_cash_entries', 'cbt_questions', 'cbt_answers', 'school_rooms', 'extracurricular_members', 'extracurricular_attendances'];
 
     /** @param list<int> $ids @return array<int, array{students:int,teachers:int,last_login:?string,attendance_30d:int}> */
     public function summary(array $ids): array

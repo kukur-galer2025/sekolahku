@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="id" data-portal="admin"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>@yield('title') · {{ $school->name }} — MyPresence</title><link rel="icon" href="/pwa/icons/admin-192.png"><link rel="stylesheet" href="{{ asset('css/portal.css') }}?v=33"><script @nonce>try{document.documentElement.dataset.theme=localStorage.getItem('mp_theme')||'vista'}catch(e){document.documentElement.dataset.theme='vista'}</script>
+<title>@yield('title') · {{ $school->name }} — MyPresence</title><link rel="icon" href="/pwa/icons/admin-192.png"><link rel="stylesheet" href="{{ asset('css/portal.css') }}?v=34"><script @nonce>try{document.documentElement.dataset.theme=localStorage.getItem('mp_theme')||'saas'}catch(e){document.documentElement.dataset.theme='saas'}</script>
 <script src="/js/csp-actions.js?v=1" defer></script></head>
 <body><div class="login"><div class="lc">
   <div class="brand"><span class="brand-logo"><img src="{{ asset('img/logo-vertical.svg') }}" alt="ParamaEdu.Tech" width="584" height="308"></span><div class="brand-copy"><strong>My<span>Presence</span></strong><small>Portal Admin Sekolah</small></div></div>

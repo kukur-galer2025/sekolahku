@@ -41,7 +41,7 @@ class SchoolMenu
         'jkelas' => ['Kesiswaan', false, [null, null, 'Jurnal Kelas']],
         'piket' => ['Kesiswaan', false, [null, null, 'Jadwal Piket']],
         'kas' => ['Kesiswaan', false, [null, null, 'Kas Kelas']],
-        'pembiasaan' => ['Program', false, ['Ekstrakurikuler', 'Ekstrakurikuler', 'Ekstrakurikuler']],
+        'ekskul' => ['Kesiswaan', false, ['Ekstrakurikuler', 'Ekstrakurikuler', 'Ekskul-Ku']],
         'denah' => ['Program', false, ['Denah Sekolah', 'Denah Sekolah', 'Denah Sekolah']],
     ];
 

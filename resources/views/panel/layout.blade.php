@@ -1,6 +1,6 @@
 @php $u = auth()->user(); @endphp
 <!DOCTYPE html>
-<html lang="id" data-portal="panel">
+<html lang="id" data-portal="panel" data-theme="saas">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">

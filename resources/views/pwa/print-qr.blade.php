@@ -18,9 +18,10 @@
 .card .st{font-size:12px;color:#647797;margin-top:6px}
 @media print{body{background:#fff}.bar,.warn{display:none}.grid{grid-template-columns:repeat(2,1fr);gap:10mm;padding:0;max-width:none}@page{margin:10mm}}
 </style>
-<script src="/js/csp-actions.js?v=1" defer></script></head>
+<script src="/pwa/print-page.js?v=1" defer></script>
+</head>
 <body>
-<div class="bar"><div><b>QR presensi kelas · {{ $school->name }}</b><div style="font-size:12px;color:#647797">{{ $cards->count() }} kelas · cetak, laminasi, tempel di depan kelas.</div></div><button type="button" data-action="print">🖨️ Cetak</button></div>
+<div class="bar"><div><b>QR presensi kelas · {{ $school->name }}</b><div style="font-size:12px;color:#647797">{{ $cards->count() }} kelas · cetak, laminasi, tempel di depan kelas.</div></div><button type="button" data-print>🖨️ Cetak / Simpan PDF</button></div>
 @if ($dynamic)<div class="warn">Mode QR sekolah saat ini <b>dinamis</b> (QR berganti tiap 30 detik di layar guru). Lembar statis ini baru berlaku jika mode diubah ke <b>statis</b> di Pengaturan Presensi.</div>@endif
 <div class="warn">Siswa hanya bisa presensi dari <b>WiFi sekolah</b> dengan HP terdaftar. Jika QR bocor/difoto, tekan <b>Perbarui QR</b> untuk kelas itu lalu cetak ulang.</div>
 <div class="grid">

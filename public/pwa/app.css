@@ -363,6 +363,8 @@ table.gb tfoot td{font-weight:600;background:var(--sf,#f8fafc)}
 .theme-pick .opt{display:flex;gap:12px;align-items:center;margin:0;cursor:pointer}
 .th-sw{width:46px;height:34px;border-radius:7px;flex:none;border:1px solid #0002}
 .th-vista{background:linear-gradient(#65b9ef,#1265a5 55%,#064678) top/100% 35% no-repeat,linear-gradient(135deg,#9ac9e8,#d7e9f6 50%,#76a9d0)}
+.th-minimal{background:linear-gradient(#2563EB,#2563EB) 3px 9px/9px 4px no-repeat,linear-gradient(90deg,#fff 30%,#F6F7F9 30%)}
+.th-saas{background:linear-gradient(135deg,#1166DD,#3D8BF0) 6px 10px/30px 14px no-repeat,#F3F4F6}
 .th-light{background:linear-gradient(90deg,#182433 30%,#F6F8FB 30%)}
 .th-dark{background:linear-gradient(90deg,#111A26 30%,#151F2C 30%)}
 
@@ -402,7 +404,12 @@ tr.kas-me td{background:color-mix(in srgb,var(--pr) 9%,transparent)}
 .board .pin{padding:10px 12px;border:1px solid var(--bd);border-left:4px solid var(--pr);border-radius:10px;background:var(--sf);margin-bottom:8px}
 .board .pin b svg{width:16px;height:16px;vertical-align:-3px}
 .board .pin-body{font-size:13px;max-height:9.5em;overflow:hidden;-webkit-mask-image:linear-gradient(#000 70%,transparent);mask-image:linear-gradient(#000 70%,transparent);margin:6px 0}
-
+/* Ekstrakurikuler: tombol status presensi H/I/S/A per anggota */
+.ek-seg{display:inline-flex;gap:4px}
+.ek-seg button{min-width:34px;padding:5px 0;border:1px solid var(--bd);border-radius:8px;background:var(--sf);color:var(--mu);font:inherit;font-weight:700;cursor:pointer}
+.ek-seg button.on.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+.ek-seg button.on.wr{background:var(--wr);border-color:var(--wr);color:#fff}
+.ek-seg button.on.er{background:var(--er);border-color:var(--er);color:#fff}
 /* ── Menu bawah PWA di layar sempit: 5 kolom selalu muat (320px), teks panjang dipotong rapi ── */
 .tabbar{grid-template-columns:repeat(5,minmax(0,1fr))}
 .tabbar label,.tabbar a{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}

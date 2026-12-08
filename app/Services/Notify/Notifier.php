@@ -24,7 +24,7 @@ class Notifier
      * (menu sudah tersembunyi, jadi tautannya tidak bisa dibuka) — selaras dengan Panel → Paket & harga.
      */
     public const TYPE_FEATURES = ['assignment' => 'tugas', 'submission' => 'tugas', 'agenda' => 'agenda', 'cbt' => 'cbt', 'class_cash' => 'kas', 'library' => 'library',
-        'habit' => 'pembiasaan', 'class_role' => 'struktur'];
+        'habit' => 'pembiasaan', 'class_role' => 'struktur', 'ekskul' => 'ekskul'];
 
     public function __construct(private TenantContext $tenant) {}
 

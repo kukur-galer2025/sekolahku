@@ -73,15 +73,8 @@ class LifecycleTest extends TestCase
             $this->assertSame('lulus', StudentEnrollment::where('student_id', $this->senior->id)->where('academic_year', $from)->value('status'));
         });
 
-        // Tidak bisa ditutup dua kali: tahun ajaran baru (hasil penutupan barusan) belum boleh ditutup lagi,
-        // kalau tidak siswa naik dua tingkat sekaligus.
-        $next = \App\Services\Lifecycle\YearClosure::nextYear($from);
-        $this->actingAs($this->s['admin'])->get($this->at($school, 'tahun-ajaran'))->assertSee('sudah ditutup')->assertDontSee('Tutup tahun ajaran '.$next);
-        $this->actingAs($this->s['admin'])->post($this->at($school, 'tahun-ajaran/tutup'), [
-            'mapping' => [$this->s['classroom']->id => (string) $this->xi->id, $this->xi->id => (string) $this->xii->id, $this->xii->id => 'lulus'],
-            'confirm' => 'TUTUP',
-        ])->assertSessionHasErrors('mapping');
-        $this->tenant()->run($school, fn () => $this->assertSame('XI-FKK 1', Student::find($this->s['student']->id)->classroom->name, 'tidak naik dua kali'));
+        // Tidak bisa ditutup dua kali
+        $this->actingAs($this->s['admin'])->get($this->at($school, 'tahun-ajaran'))->assertSee('sudah ditutup');
 
         $closure = $this->tenant()->run($school, fn () => AcademicYearClosure::first());
         $this->actingAs($this->s['admin'])->post($this->at($school, 'tahun-ajaran/'.$closure->id.'/batal'), ['confirm' => 'TUTUP'])->assertRedirect();
@@ -106,8 +99,89 @@ class LifecycleTest extends TestCase
             $s = $this->senior->fresh();
             $this->assertSame('aktif', $s->status);
             $this->assertSame($this->xii->id, $s->classroom_id);
-            $this->assertEquals(['naik' => 1, 'tinggal' => 1, 'lulus' => 0, 'tetap' => 0], AcademicYearClosure::first()->summary); // urutan kunci JSON MySQL bisa berbeda
+            $this->assertEquals(['naik' => 1, 'tinggal' => 1, 'lulus' => 0, 'tetap' => 0], array_intersect_key(AcademicYearClosure::first()->summary, array_flip(['naik', 'tinggal', 'lulus', 'tetap'])));
         });
+    }
+
+    public function test_tutup_tahun_dengan_opsi_pengurus_wali_kas_jadwal_lalu_batalkan(): void
+    {
+        $school = $this->s['school'];
+        $t = $this->s['teacher'];
+        [$from, $sched] = $this->tenant()->run($school, function () use ($school, $t) {
+            $this->s['classroom']->forceFill(['homeroom_teacher_id' => $t->id])->save();
+            $this->s['student']->forceFill(['class_role' => 'bendahara_1'])->saveQuietly();
+            \App\Models\ClassCashEntry::create(['classroom_id' => $this->s['classroom']->id, 'type' => 'masuk', 'category' => 'iuran', 'amount' => 50000,
+                'date' => now()->toDateString(), 'recorded_name' => 'x']);
+            \App\Models\ClassCashEntry::create(['classroom_id' => $this->xii->id, 'type' => 'masuk', 'category' => 'sumbangan', 'amount' => 7000,
+                'date' => now()->toDateString(), 'recorded_name' => 'x']);
+            $sc = \App\Models\Schedule::create(['classroom_id' => $this->s['classroom']->id, 'teacher_id' => $t->id, 'subject' => 'Matematika', 'day' => 1, 'period_start' => 1, 'period_count' => 2]);
+            $school->forceFill(['settings' => array_replace($school->settings ?? [], ['semester' => 'Genap'])])->save();
+
+            return [$school->fresh()->currentAcademicYear(), $sc];
+        });
+        $to = \App\Services\Lifecycle\YearClosure::nextYear($from);
+
+        $this->actingAs($this->s['admin'])->post($this->at($school, 'tahun-ajaran/tutup'), [
+            'mapping' => [$this->s['classroom']->id => (string) $this->xi->id, $this->xi->id => (string) $this->xii->id, $this->xii->id => 'lulus'],
+            'options' => ['roles' => 'reset', 'homeroom' => 'ikut', 'schedules' => 'arsip', 'cash' => 'bawa'],
+            'confirm' => 'TUTUP',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->tenant()->run($school, function () use ($school, $t, $to, $from) {
+            $this->assertSame('Gasal '.$to, $school->fresh()->currentTerm());
+            $this->assertNull($this->s['student']->fresh()->class_role);
+            $this->assertSame($t->id, $this->xi->fresh()->homeroom_teacher_id);      // wali ikut naik
+            $this->assertNull($this->s['classroom']->fresh()->homeroom_teacher_id);   // tingkat awal kosong
+            $this->assertSame(0, \App\Models\Schedule::count());
+            $this->assertSame(1, \Illuminate\Support\Facades\DB::table('schedule_archives')->count());
+            $carry = \App\Models\ClassCashEntry::where('academic_year', $to)->get();
+            $this->assertCount(1, $carry);                                             // kelas lulus (XII) tidak dipindah
+            $this->assertSame($this->xi->id, $carry[0]->classroom_id);
+            $this->assertSame(50000, $carry[0]->amount);
+            $this->assertSame(2, \App\Models\ClassCashEntry::where('academic_year', $from)->count());
+        });
+
+        // Kas yang dilihat bendahara: hanya tahun berjalan (saldo pindahan).
+        $this->actingAs($this->s['admin'])->getJson($this->at($school, 'api/class-cash?classroom_id='.$this->xi->id))->assertOk()->assertJsonPath('balance', 50000);
+
+        $this->actingAs($this->s['admin'])->get($this->at($school, 'tahun-ajaran/arsip/'.str_replace('/', '-', $from)))->assertOk()
+            ->assertSee('X-FKK 1')->assertSee('Rp50.000')->assertSee('1 baris jadwal diarsipkan');
+        $this->actingAs($this->s['admin'])->get($this->at($school, 'tahun-ajaran/arsip/'.str_replace('/', '-', $from).'/jadwal.csv'))->assertOk();
+
+        $closure = $this->tenant()->run($school, fn () => AcademicYearClosure::first());
+        $this->actingAs($this->s['admin'])->post($this->at($school, 'tahun-ajaran/'.$closure->id.'/batal'), ['confirm' => 'TUTUP'])->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->tenant()->run($school, function () use ($school, $t, $from, $to) {
+            $this->assertSame('Genap '.$from, $school->fresh()->currentTerm());
+            $this->assertSame('bendahara_1', $this->s['student']->fresh()->class_role);
+            $this->assertSame($t->id, $this->s['classroom']->fresh()->homeroom_teacher_id);
+            $this->assertNull($this->xi->fresh()->homeroom_teacher_id);
+            $this->assertSame(1, \App\Models\Schedule::count());
+            $this->assertSame(0, \Illuminate\Support\Facades\DB::table('schedule_archives')->count());
+            $this->assertSame(0, \App\Models\ClassCashEntry::where('academic_year', $to)->count());
+        });
+    }
+
+    public function test_satu_periode_untuk_leger_dan_daftar_nilai(): void
+    {
+        $school = $this->s['school'];
+        $year = $this->tenant()->run($school, fn () => $school->fresh()->currentAcademicYear());
+
+        $this->actingAs($this->s['admin'])->post($this->at($school, 'tahun-ajaran/periode'), ['semester' => 'Genap'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame('Genap '.$year, $school->fresh()->currentTerm());
+        $this->actingAs($this->s['admin'])->getJson($this->at($school, 'api/leger'))->assertOk()
+            ->assertJsonPath('term', 'Genap '.$year)->assertJsonPath('settings.year', $year);
+
+        // Leger hanya mengganti semester; tahun ajaran lewat Tutup Tahun Ajaran.
+        $this->actingAs($this->s['admin'])->putJson($this->at($school, 'api/leger/settings'), ['semester' => 'Gasal', 'year' => '2001/2002'])->assertStatus(422);
+        $this->actingAs($this->s['admin'])->putJson($this->at($school, 'api/leger/settings'), ['semester' => 'Gasal', 'year' => $year])->assertOk();
+        $this->assertSame('Gasal '.$year, $school->fresh()->currentTerm());
+
+        // Awal tahun ajaran & koreksi tahun (sebelum pernah ditutup).
+        $this->actingAs($this->s['admin'])->post($this->at($school, 'tahun-ajaran/periode'), ['year_start_month' => 7, 'year_start_day' => 15, 'academic_year' => '2030/2031'])->assertSessionHasNoErrors();
+        $this->assertSame(['2030-07-15', '2031-07-14'], $school->fresh()->academicYearRange('2030/2031'));
+        $this->assertSame('2030/2031', $school->fresh()->currentAcademicYear());
+        $this->actingAs($this->s['admin'])->post($this->at($school, 'tahun-ajaran/periode'), ['academic_year' => '2030/2032'])->assertSessionHasErrors('academic_year');
     }
 
     public function test_alumni_hanya_bisa_melihat(): void

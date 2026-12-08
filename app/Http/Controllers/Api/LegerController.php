@@ -50,12 +50,17 @@ class LegerController extends Controller
     public function saveSettings(Request $request): JsonResponse
     {
         $d = $request->validate([
-            'semester' => ['required', Rule::in(['Gasal', 'Genap'])], 'year' => ['required', 'regex:/^\d{4}\/\d{4}$/'],
+            'semester' => ['required', Rule::in(['Gasal', 'Genap'])], 'year' => ['nullable', 'regex:/^\d{4}\/\d{4}$/'],
             'principal_name' => ['nullable', 'string', 'max:120'], 'principal_nip' => ['nullable', 'string', 'max:40'], 'city' => ['nullable', 'string', 'max:60'],
         ], ['year.regex' => 'Tahun ajaran ditulis seperti 2026/2027.'], ['year' => 'tahun ajaran']);
-        $this->leger->saveSettings($this->tenant->get(), $d);
+        $school = $this->tenant->get();
+        $before = $school->currentSemester();
+        $this->leger->saveSettings($school, $d);
+        if ($before !== $school->currentSemester()) {
+            $this->audit->log('term.changed', "Semester diganti: {$before} → {$school->currentSemester()} {$school->currentAcademicYear()} (dari Leger)", $school);
+        }
 
-        return response()->json(['message' => 'Pengaturan leger disimpan. Periode aktif: '.$d['semester'].' '.$d['year'].'.']);
+        return response()->json(['message' => 'Pengaturan leger disimpan. Periode aktif: '.$school->currentTerm().' (berlaku juga untuk Daftar Nilai & CBT).']);
     }
 
     public function uploadMaster(Request $request): JsonResponse

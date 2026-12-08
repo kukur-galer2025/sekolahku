@@ -14,10 +14,10 @@
 <link rel="manifest" href="{{ $app ? '/'.$app.'/manifest.webmanifest' : '/manifest.webmanifest' }}">
 <link rel="icon" href="{{ \App\Http\Controllers\Portal\PwaController::icon($app, '192') }}">
 <link rel="apple-touch-icon" href="{{ \App\Http\Controllers\Portal\PwaController::icon($app, 'apple') }}">
-<link rel="preload" href="/fonts/inter-latin-400.woff" as="font" type="font/woff" crossorigin>
+<link rel="preload" href="/fonts/poppins-latin-400.woff" as="font" type="font/woff" crossorigin>
 <link rel="stylesheet" href="/css/portal.css?v={{ $version }}">
 <link rel="stylesheet" href="/pwa/app.css?v={{ $version }}">
-<script @nonce>try{document.documentElement.dataset.theme=localStorage.getItem('mp_theme')||'vista'}catch(e){document.documentElement.dataset.theme='vista'}</script>
+<script @nonce>try{document.documentElement.dataset.theme=localStorage.getItem('mp_theme')||'saas'}catch(e){document.documentElement.dataset.theme='saas'}</script>
 <script src="/js/csp-actions.js?v=1" defer></script></head>
 <body>
 <div id="root"><div class="boot"><img src="{{ \App\Http\Controllers\Portal\PwaController::icon($app, '192') }}" alt="" width="72" height="72"><p>Memuat MyPresence…</p></div></div>
